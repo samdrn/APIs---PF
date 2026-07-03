@@ -24,7 +24,7 @@ export class User {
   })
   email: string;
 
-  @Column()
+  @Column({ select: false })
   passwordHash: string;
 
   @Column({

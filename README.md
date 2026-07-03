@@ -96,3 +96,33 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+
+
+
+## Módulo de pacientes
+
+### Endpoints (Requieren autenticación JWT)
+
+Post: /patients - Requiere el rol ADMIN o RECEPTIONIST
+Registrar un nuevo paciente
+En el body se ingresa: fullName, birthDate, email, phone, address, chronicDiseases, allergies, bloodType
+
+GET: /patients - Requiere el rol ADMIN, RECEPTIONIST, DOCTOR o NURSE
+Listar pacientes
+Sin body
+
+GET: /patients/id - Requiere el rol ADMIN, DOCTOR o NURSE
+Obtener un paciente por su ID
+Sin body
+
+PUT: /patients/id - Requiere el rol ADMIN o DOCTOR
+Modificar un paciente
+En el body se ingresa el valor que se quiera modificar de los siguientes: fullName, birthDate, email, phone, address, chronicDiseases, allergies, bloodType.
+
+DELETE: /patients/id - Requiere el rol ADMIN
+Eliminar o desactivar un paciente
+Sin body
+
+Email duplicado (Prueba de error)
+
+Id inválido (Prueba de error)
