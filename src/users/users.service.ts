@@ -16,7 +16,7 @@ export class UsersService {
   constructor(
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
-  ) {}
+  ) { }
 
   async create(createUserDto: CreateUserDto) {
     const existingUser = await this.usersRepository.findOne({
@@ -67,6 +67,14 @@ export class UsersService {
   async findByEmailWithPassword(email: string) {
     return this.usersRepository.findOne({
       where: { email },
+      select: {
+        id: true,
+        fullName: true,
+        email: true,
+        passwordHash: true,
+        role: true,
+        isActive: true,
+      },
     });
   }
 
