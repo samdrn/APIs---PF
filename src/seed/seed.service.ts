@@ -3,11 +3,13 @@ import { Injectable } from '@nestjs/common';
 import { Role } from '../common/enums/role.enum';
 import { UsersService } from '../users/users.service';
 import { PatientsService } from '../patients/patients.service';
+import { AppointmentsService } from '../appointments/appointments.service';
 
 @Injectable()
 export class SeedService {
   constructor(private readonly usersService: UsersService,
     private readonly patientsService: PatientsService,
+    private readonly appointmentsService: AppointmentsService,
   ) {}
 
   async executeSeed() {
@@ -19,7 +21,16 @@ export class SeedService {
       isActive: true,
     });
 
+    const doctor = await this.usersService.ensureSeedUser({
+      fullName: 'Dra. Ana Martinez',
+      email: 'doctor@clinica.com',
+      password: 'Doctor123*',
+      role: Role.DOCTOR,
+      isActive: true,
+    });
+
     await this.seedPatients(admin);
+    await this.seedAppointments(doctor);
 
     return {
       message: 'Seed ejecutado correctamente',
@@ -28,5 +39,9 @@ export class SeedService {
 
   async seedPatients(user: any) {
     await this.patientsService.seedPatients(user);
+  }
+
+  async seedAppointments(doctor: any) {
+    await this.appointmentsService.seedAppointments(doctor);
   }
 }

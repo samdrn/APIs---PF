@@ -126,3 +126,50 @@ Sin body
 Email duplicado (Prueba de error)
 
 Id inválido (Prueba de error)
+
+## Módulo de citas (Appointments)
+
+Gestión del agendamiento de citas médicas: creación, confirmación, cancelación, completado y validación de disponibilidad del médico.
+
+### Estados de la cita
+
+PENDING (pendiente) -> CONFIRMED (confirmada) -> COMPLETED (completada)
+Una cita PENDING o CONFIRMED también puede pasar a CANCELLED (cancelada).
+Una cita CANCELLED o COMPLETED ya no se puede modificar.
+
+### Endpoints (Requieren autenticación JWT)
+
+POST: /appointments - Requiere el rol ADMIN o RECEPTIONIST
+Agendar una nueva cita. Se crea con estado PENDING.
+En el body se ingresa: description, scheduledAt (fecha ISO futura), doctorId, patientId
+Valida que el médico exista y tenga rol DOCTOR, que el paciente exista y que el médico no tenga otra cita en el mismo horario.
+
+GET: /appointments - Requiere el rol ADMIN, RECEPTIONIST, DOCTOR o NURSE
+Listar el calendario de citas ordenado por fecha.
+Sin body
+
+GET: /appointments/id - Requiere el rol ADMIN, RECEPTIONIST, DOCTOR o NURSE
+Obtener una cita por su ID
+Sin body
+
+PUT: /appointments/id - Requiere el rol ADMIN o RECEPTIONIST
+Reprogramar o actualizar una cita (revalida la disponibilidad del médico).
+En el body se ingresa el valor que se quiera modificar de los siguientes: description, scheduledAt, doctorId
+
+PATCH: /appointments/id/confirm - Requiere el rol ADMIN, RECEPTIONIST o DOCTOR
+Confirmar una cita pendiente (PENDING -> CONFIRMED)
+Sin body
+
+PATCH: /appointments/id/cancel - Requiere el rol ADMIN, RECEPTIONIST o DOCTOR
+Cancelar una cita (PENDING o CONFIRMED -> CANCELLED)
+Sin body
+
+PATCH: /appointments/id/complete - Requiere el rol ADMIN o DOCTOR
+Marcar una cita confirmada como completada (CONFIRMED -> COMPLETED)
+Sin body
+
+Médico no disponible en ese horario (Prueba de error - 409)
+
+Transición de estado inválida (Prueba de error - 400)
+
+Id inválido o cita no encontrada (Prueba de error)
