@@ -24,10 +24,10 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { CreateConsultationDto } from './dto/create-consultation.dto';
 import { Consultation } from './entities/consultations.entity';
 
-@ApiTags('Citas')
+@ApiTags('Consultas')
 @ApiBearerAuth()
 @UseGuards(AuthGuard('jwt'), RolesGuard)
-@Controller('appointments')
+@Controller('consultations')
 export class ConsultationsController {
     constructor(private readonly consultationsService: ConsultationsService) {}
 
