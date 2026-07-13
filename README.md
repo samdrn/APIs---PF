@@ -173,3 +173,25 @@ Médico no disponible en ese horario (Prueba de error - 409)
 Transición de estado inválida (Prueba de error - 400)
 
 Id inválido o cita no encontrada (Prueba de error)
+
+
+## Módulo de consultas (Consultations)
+
+### Endpoints (Requieren autenticación JWT)
+
+POST: /consultations - Requiere el rol ADMIN o DOCTOR
+Registrar una nueva consulta
+en el body se ingresa: diagnostic, comments, suggestedNext, patientId, doctorId y appointmentId
+
+GET: /consultations - Requiere el rol ADMIN
+Listar todas las consultas
+Sin body
+
+GET: /consultations/id - Requiere el rol ADMIN o DOCTOR
+Obtiene una consulta por ID
+Sin Body
+
+GET: /consultations/patient/id - Requiere el rol ADMIN o DOCTOR
+Obtiene todas las consultas (historial médico) de un paciente
+Sin Body
+

@@ -6,9 +6,10 @@ import { AppointmentsModule } from '../appointments/appointments.module';
 
 import { SeedController } from './seed.controller';
 import { SeedService } from './seed.service';
+import { ConsultationsModule } from '../consultations/consultations.module';
 
 @Module({
-  imports: [UsersModule, PatientsModule, AppointmentsModule],
+  imports: [UsersModule, PatientsModule, AppointmentsModule, ConsultationsModule],
   controllers: [SeedController],
   providers: [SeedService],
 })

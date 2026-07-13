@@ -4,12 +4,14 @@ import { Role } from '../common/enums/role.enum';
 import { UsersService } from '../users/users.service';
 import { PatientsService } from '../patients/patients.service';
 import { AppointmentsService } from '../appointments/appointments.service';
+import { ConsultationsService } from '../consultations/consultations.service';
 
 @Injectable()
 export class SeedService {
   constructor(private readonly usersService: UsersService,
     private readonly patientsService: PatientsService,
     private readonly appointmentsService: AppointmentsService,
+    private readonly consultationsService: ConsultationsService
   ) {}
 
   async executeSeed() {
@@ -43,5 +45,9 @@ export class SeedService {
 
   async seedAppointments(doctor: any) {
     await this.appointmentsService.seedAppointments(doctor);
+  }
+
+  async seedConsultations(doctor: any) {
+    await this.consultationsService.seedConsultations(doctor);
   }
 }
