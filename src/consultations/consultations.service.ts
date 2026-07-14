@@ -31,62 +31,76 @@ export class ConsultationsService {
 
     ) {}
 
-      async create(dto: CreateConsultationDto): Promise<Consultation> {
+    async create(dto: CreateConsultationDto): Promise<Consultation> {
+      // El DTO manda UUIDs (string), no objetos
+      const appointmentId = String((dto as any).appointment?.id ?? (dto as any).appointment);
+      const doctorId = String((dto as any).doctor?.id ?? (dto as any).doctor);
+      const patientId = String((dto as any).patient?.id ?? (dto as any).patient);
 
-        const appointment = await this.appointmentRepository.findOne({
-          where: { id: dto.appointment.id },
-        });
+      const appointment = await this.appointmentRepository.findOne({
+        where: { id: appointmentId },
+        relations: ['doctor', 'patient'],
+      });
 
-        const doctor = await this.userRepository.findOne({
-          where: { id: dto.doctor.id },
-        });
+      if (!appointment) {
+        throw new NotFoundException(`Cita #${appointmentId} no encontrada`);
+      }
 
-        const patient = await this.patientRepository.findOne({
-            where: {id: dto.patient.id}
-        })
-    
-        if (!appointment) {
-          throw new NotFoundException(`Cita #${dto.appointment.id} no encontrada`);
-        }
+      const doctor = await this.userRepository.findOne({
+        where: { id: doctorId },
+      });
 
-        if (!patient) {
-          throw new NotFoundException(`Paciente #${dto.doctor.id} no encontrado`);
-        }
+      if (!doctor) {
+        throw new NotFoundException(`Doctor #${doctorId} no encontrado`);
+      }
 
-        if (!doctor) {
-            throw new NotFoundException(`Doctor #${dto.doctor.id} no encontrado`);    
-        }
+      const patient = await this.patientRepository.findOne({
+        where: { id: patientId },
+      });
 
-        if (dto.doctor.id !== appointment.doctor.id || dto.patient.id !== appointment.patient.id) {
-            throw new BadRequestException('El doctor y paciente debe coincidir con los de la cita')
-        }
+      if (!patient) {
+        throw new NotFoundException(`Paciente #${patientId} no encontrado`);
+      }
 
-        if(!(appointment.status == Status.CONFIRMED)) {
-            throw new BadRequestException('La cita debe estar confirmada antes de crear una consulta')
-        }
-    
-        const suggestedNext = new Date(dto.suggestedNext);
-    
-        if (suggestedNext.getTime() < Date.now()) {
-          throw new BadRequestException('La fecha de la cita debe ser futura');
-        }
-    
-        if(!DIAGNOSTIC_REGEX.test(dto.diagnostic)) {
-            throw new BadRequestException('Codigo de diagnostico invalido')
+      if (
+        appointment.doctor?.id !== doctorId ||
+        appointment.patient?.id !== patientId
+      ) {
+        throw new BadRequestException(
+          'El doctor y paciente debe coincidir con los de la cita',
+        );
+      }
 
-        }
-    
-        const consultation = this.consultationRepository.create({
-            diagnostic: dto.diagnostic,
-            comments: dto.comments,
-            patient: dto.patient,
-            doctor: dto.doctor,
-            suggestedNext: suggestedNext,
-            appointment: dto.appointment
-        });
-    
-        return this.consultationRepository.save(consultation);
-        }
+      if (appointment.status !== Status.CONFIRMED) {
+        throw new BadRequestException(
+          'La cita debe estar confirmada antes de crear una consulta',
+        );
+      }
+
+      const suggestedNext = new Date(dto.suggestedNext);
+
+      if (suggestedNext.getTime() < Date.now()) {
+        throw new BadRequestException('La fecha de la próxima cita debe ser futura');
+      }
+
+      // El regex exige 2 letras + números: AA00, AB12, etc.
+      if (!DIAGNOSTIC_REGEX.test(dto.diagnostic)) {
+        throw new BadRequestException(
+          'Codigo de diagnostico invalido (ejemplo válido: AA00)',
+        );
+      }
+
+      const consultation = this.consultationRepository.create({
+        diagnostic: dto.diagnostic,
+        comments: dto.comments,
+        suggestedNext,
+        doctor,      // entidad real
+        patient,     // entidad real
+        appointment, // entidad real
+      });
+
+      return this.consultationRepository.save(consultation);
+    }
 
     async findAll(): Promise<Consultation[]> {
         return this.consultationRepository.find({

@@ -1,7 +1,122 @@
-import { Controller } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  ParseUUIDPipe,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiParam,
+} from '@nestjs/swagger';
 import { PrescriptionsService } from './prescriptions.service';
+import { CreatePrescriptionDto } from './dto/create-prescription.dto';
+import { UpdatePrescriptionDto } from './dto/update-prescription.dto';
+import { Prescription } from './entities/prescription.entity';
 
+@ApiTags('Prescriptions')
+@ApiBearerAuth()
 @Controller('prescriptions')
 export class PrescriptionsController {
   constructor(private readonly prescriptionsService: PrescriptionsService) {}
+
+  @Post()
+  @ApiOperation({ summary: 'Crear una receta médica' })
+  @ApiResponse({
+    status: 201,
+    description: 'Receta creada correctamente',
+    type: Prescription,
+  })
+  @ApiResponse({ status: 400, description: 'Stock insuficiente o datos inválidos' })
+  @ApiResponse({ status: 404, description: 'Consulta o medicamento no encontrado' })
+  create(@Body() createPrescriptionDto: CreatePrescriptionDto) {
+    return this.prescriptionsService.create(createPrescriptionDto);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Listar todas las recetas activas' })
+  @ApiResponse({
+    status: 200,
+    description: 'Lista de recetas',
+    type: [Prescription],
+  })
+  findAll() {
+    return this.prescriptionsService.findAll();
+  }
+
+  @Get('patient/:patientId')
+  @ApiOperation({ summary: 'Obtener recetas de un paciente' })
+  @ApiParam({ name: 'patientId', description: 'UUID del paciente' })
+  @ApiResponse({
+    status: 200,
+    description: 'Recetas del paciente',
+    type: [Prescription],
+  })
+  findByPatient(@Param('patientId', ParseUUIDPipe) patientId: string) {
+    return this.prescriptionsService.findByPatient(patientId);
+  }
+
+  @Get('consultation/:consultationId')
+  @ApiOperation({ summary: 'Obtener recetas de una consulta' })
+  @ApiParam({ name: 'consultationId', description: 'UUID de la consulta' })
+  @ApiResponse({
+    status: 200,
+    description: 'Recetas de la consulta',
+    type: [Prescription],
+  })
+  findByConsultation(
+    @Param('consultationId', ParseUUIDPipe) consultationId: string,
+  ) {
+    return this.prescriptionsService.findByConsultation(consultationId);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Obtener una receta por ID' })
+  @ApiParam({ name: 'id', description: 'UUID de la receta' })
+  @ApiResponse({
+    status: 200,
+    description: 'Receta encontrada',
+    type: Prescription,
+  })
+  @ApiResponse({ status: 404, description: 'Receta no encontrada' })
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
+    return this.prescriptionsService.findOne(id);
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: 'Actualizar notas de una receta' })
+  @ApiParam({ name: 'id', description: 'UUID de la receta' })
+  @ApiResponse({
+    status: 200,
+    description: 'Receta actualizada',
+    type: Prescription,
+  })
+  @ApiResponse({ status: 404, description: 'Receta no encontrada' })
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() updatePrescriptionDto: UpdatePrescriptionDto,
+  ) {
+    return this.prescriptionsService.update(id, updatePrescriptionDto);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Eliminar (soft delete) una receta' })
+  @ApiParam({ name: 'id', description: 'UUID de la receta' })
+  @ApiResponse({
+    status: 200,
+    description: 'Receta eliminada correctamente',
+  })
+  @ApiResponse({ status: 404, description: 'Receta no encontrada' })
+  remove(@Param('id', ParseUUIDPipe) id: string) {
+    return this.prescriptionsService.remove(id);
+  }
 }

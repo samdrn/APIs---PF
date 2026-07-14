@@ -5,13 +5,17 @@ import { UsersService } from '../users/users.service';
 import { PatientsService } from '../patients/patients.service';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { ConsultationsService } from '../consultations/consultations.service';
+import { PrescriptionsService } from '../prescriptions/prescriptions.service';
+import { InventoryService } from '../inventory/inventory.service';
 
 @Injectable()
 export class SeedService {
   constructor(private readonly usersService: UsersService,
     private readonly patientsService: PatientsService,
     private readonly appointmentsService: AppointmentsService,
-    private readonly consultationsService: ConsultationsService
+    private readonly consultationsService: ConsultationsService,
+    private readonly inventoryService: InventoryService,
+    private readonly prescriptionsService: PrescriptionsService,
   ) {}
 
   async executeSeed() {
@@ -49,5 +53,13 @@ export class SeedService {
 
   async seedConsultations(doctor: any) {
     await this.consultationsService.seedConsultations(doctor);
+  }
+
+  async seedInventory() {
+    return this.inventoryService.seedInventory();
+  }
+
+  async seedPrescriptions() {
+    return this.prescriptionsService.seedPrescriptions();
   }
 }
