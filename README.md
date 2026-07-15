@@ -195,3 +195,32 @@ GET: /consultations/patient/id - Requiere el rol ADMIN o DOCTOR
 Obtiene todas las consultas (historial médico) de un paciente
 Sin Body
 
+## Módulo de facturas (Billing)
+
+### Endpoints (Requieren autenticación JWT)
+
+POST: /Billing - Requiere el rol ADMIN o RECEPTIONIST
+Registrar una nueva factura.
+En el body se ingresa: consultationId, amount, paymentType, notes
+
+GET: /Billing - Requiere el rol ADMIN o RECEPTIONIST
+Listar todas las facturas.
+Sin body
+
+GET: /Billing/:id - Requiere el rol ADMIN o RECEPTIONIST
+Obtener una factura por su ID.
+Sin body
+
+GET: /Billing/consultation/:consultationId - Requiere el rol ADMIN o RECEPTIONIST
+Obtener una factura por la consulta asociada.
+Sin body
+
+PATCH: /Billing/:id - Requiere el rol ADMIN o RECEPTIONIST
+Actualizar una factura.
+En el body se ingresa el valor que se quiera modificar, por ejemplo: paymentType o status
+
+DELETE: /Billing/:id - Requiere el rol ADMIN o RECEPTIONIST
+Cancelar una factura.
+Sin body
+
+

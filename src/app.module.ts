@@ -10,6 +10,7 @@ import { ConsultationsModule } from './consultations/consultations.module';
 import { PrescriptionsModule } from './prescriptions/prescriptions.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { SeedModule } from './seed/seed.module';
+import { BillingModule } from './billing/billing.module';
 
 @Module({
   imports: [
@@ -54,6 +55,8 @@ import { SeedModule } from './seed/seed.module';
     InventoryModule,
 
     SeedModule,
+
+    BillingModule,
   ],
 })
 export class AppModule {}
