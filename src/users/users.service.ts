@@ -7,7 +7,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { Repository } from 'typeorm';
 
+import { Role } from '../common/enums/role.enum';
+import { CreateRoleUserDto } from './dto/create-role-user.dto';
 import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateRoleUserDto } from './dto/update-role-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { User } from './entities/user.entity';
 
@@ -42,6 +45,13 @@ export class UsersService {
     return this.toPublicUser(saved);
   }
 
+  async createWithRole(createUserDto: CreateRoleUserDto, role: Role) {
+    return this.create({
+      ...createUserDto,
+      role,
+    });
+  }
+
   async findAll() {
     const users = await this.usersRepository.find({
       order: {
@@ -50,6 +60,25 @@ export class UsersService {
     });
 
     return users.map((user) => this.toPublicUser(user));
+  }
+
+  async findByRole(role: Role) {
+    const users = await this.usersRepository.find({
+      where: {
+        role,
+      },
+      order: {
+        fullName: 'ASC',
+      },
+    });
+
+    return users.map((user) => this.toPublicUser(user));
+  }
+
+  async findOneByRole(id: string, role: Role) {
+    const user = await this.findUserEntityByRole(id, role);
+
+    return this.toPublicUser(user);
   }
 
   async findOne(id: string) {
@@ -67,6 +96,16 @@ export class UsersService {
   async findByEmailWithPassword(email: string) {
     return this.usersRepository.findOne({
       where: { email },
+      select: {
+        id: true,
+        fullName: true,
+        email: true,
+        role: true,
+        isActive: true,
+        passwordHash: true,
+        createdAt: true,
+        updatedAt: true,
+      },
     });
   }
 
@@ -78,6 +117,22 @@ export class UsersService {
     if (!user) {
       throw new NotFoundException('Usuario no encontrado');
     }
+
+    if (updateUserDto.password) {
+      user.passwordHash = await bcrypt.hash(updateUserDto.password, 10);
+
+      delete updateUserDto.password;
+    }
+
+    Object.assign(user, updateUserDto);
+
+    const saved = await this.usersRepository.save(user);
+
+    return this.toPublicUser(saved);
+  }
+
+  async updateByRole(id: string, role: Role, updateUserDto: UpdateRoleUserDto) {
+    const user = await this.findUserEntityByRole(id, role);
 
     if (updateUserDto.password) {
       user.passwordHash = await bcrypt.hash(updateUserDto.password, 10);
@@ -108,6 +163,16 @@ export class UsersService {
     };
   }
 
+  async removeByRole(id: string, role: Role) {
+    const user = await this.findUserEntityByRole(id, role);
+
+    await this.usersRepository.remove(user);
+
+    return {
+      message: 'Usuario eliminado correctamente',
+    };
+  }
+
   async ensureSeedUser(createUserDto: CreateUserDto) {
     const existingUser = await this.usersRepository.findOne({
       where: {
@@ -130,8 +195,22 @@ export class UsersService {
     return this.usersRepository.save(user);
   }
 
+  private async findUserEntityByRole(id: string, role: Role) {
+    const user = await this.usersRepository.findOne({
+      where: { id, role },
+    });
+
+    if (!user) {
+      throw new NotFoundException('Usuario no encontrado para este rol');
+    }
+
+    return user;
+  }
+
   private toPublicUser(user: User) {
     const { passwordHash, ...publicUser } = user;
+
+    void passwordHash;
 
     return publicUser;
   }

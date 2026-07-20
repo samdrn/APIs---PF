@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   HttpCode,
   HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -21,27 +22,40 @@ import { PrescriptionsService } from './prescriptions.service';
 import { CreatePrescriptionDto } from './dto/create-prescription.dto';
 import { UpdatePrescriptionDto } from './dto/update-prescription.dto';
 import { Prescription } from './entities/prescription.entity';
+import { Roles } from '../common/decorators/roles.decorator';
+import { Role } from '../common/enums/role.enum';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
 
-@ApiTags('Prescriptions')
+@ApiTags('Recetas')
 @ApiBearerAuth()
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('prescriptions')
 export class PrescriptionsController {
   constructor(private readonly prescriptionsService: PrescriptionsService) {}
 
   @Post()
+  @Roles(Role.ADMIN, Role.DOCTOR)
   @ApiOperation({ summary: 'Crear una receta médica' })
   @ApiResponse({
     status: 201,
     description: 'Receta creada correctamente',
     type: Prescription,
   })
-  @ApiResponse({ status: 400, description: 'Stock insuficiente o datos inválidos' })
-  @ApiResponse({ status: 404, description: 'Consulta o medicamento no encontrado' })
+  @ApiResponse({
+    status: 400,
+    description: 'Stock insuficiente o datos inválidos',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Consulta o medicamento no encontrado',
+  })
   create(@Body() createPrescriptionDto: CreatePrescriptionDto) {
     return this.prescriptionsService.create(createPrescriptionDto);
   }
 
   @Get()
+  @Roles(Role.ADMIN, Role.DOCTOR, Role.NURSE)
   @ApiOperation({ summary: 'Listar todas las recetas activas' })
   @ApiResponse({
     status: 200,
@@ -53,6 +67,7 @@ export class PrescriptionsController {
   }
 
   @Get('patient/:patientId')
+  @Roles(Role.ADMIN, Role.DOCTOR, Role.NURSE)
   @ApiOperation({ summary: 'Obtener recetas de un paciente' })
   @ApiParam({ name: 'patientId', description: 'UUID del paciente' })
   @ApiResponse({
@@ -65,6 +80,7 @@ export class PrescriptionsController {
   }
 
   @Get('consultation/:consultationId')
+  @Roles(Role.ADMIN, Role.DOCTOR, Role.NURSE)
   @ApiOperation({ summary: 'Obtener recetas de una consulta' })
   @ApiParam({ name: 'consultationId', description: 'UUID de la consulta' })
   @ApiResponse({
@@ -79,6 +95,7 @@ export class PrescriptionsController {
   }
 
   @Get(':id')
+  @Roles(Role.ADMIN, Role.DOCTOR, Role.NURSE)
   @ApiOperation({ summary: 'Obtener una receta por ID' })
   @ApiParam({ name: 'id', description: 'UUID de la receta' })
   @ApiResponse({
@@ -92,6 +109,7 @@ export class PrescriptionsController {
   }
 
   @Patch(':id')
+  @Roles(Role.ADMIN, Role.DOCTOR)
   @ApiOperation({ summary: 'Actualizar notas de una receta' })
   @ApiParam({ name: 'id', description: 'UUID de la receta' })
   @ApiResponse({
@@ -108,6 +126,7 @@ export class PrescriptionsController {
   }
 
   @Delete(':id')
+  @Roles(Role.ADMIN, Role.DOCTOR)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Eliminar (soft delete) una receta' })
   @ApiParam({ name: 'id', description: 'UUID de la receta' })

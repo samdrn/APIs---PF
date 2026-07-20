@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   HttpCode,
   HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -24,9 +25,14 @@ import { CreateInventoryMovementDto } from './dto/create-inventory-movement.dto'
 import { AdjustStockDto } from './dto/adjust-stock.dto';
 import { Medication } from './entities/medication.entity';
 import { InventoryMovement } from './entities/inventory-movement.entity';
+import { Roles } from '../common/decorators/roles.decorator';
+import { Role } from '../common/enums/role.enum';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
 
-@ApiTags('Inventory')
+@ApiTags('Inventario')
 @ApiBearerAuth()
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('inventory')
 export class InventoryController {
   constructor(private readonly inventoryService: InventoryService) {}
@@ -36,6 +42,7 @@ export class InventoryController {
   // =========================
 
   @Post('medications')
+  @Roles(Role.ADMIN, Role.RECEPTIONIST, Role.NURSE)
   @ApiOperation({ summary: 'Crear un medicamento' })
   @ApiResponse({
     status: 201,
@@ -48,6 +55,7 @@ export class InventoryController {
   }
 
   @Get('medications')
+  @Roles(Role.ADMIN, Role.RECEPTIONIST, Role.DOCTOR, Role.NURSE)
   @ApiOperation({ summary: 'Listar medicamentos activos' })
   @ApiResponse({
     status: 200,
@@ -59,7 +67,10 @@ export class InventoryController {
   }
 
   @Get('medications/low-stock')
-  @ApiOperation({ summary: 'Listar medicamentos con stock bajo o igual al mínimo' })
+  @Roles(Role.ADMIN, Role.RECEPTIONIST, Role.DOCTOR, Role.NURSE)
+  @ApiOperation({
+    summary: 'Listar medicamentos con stock bajo o igual al mínimo',
+  })
   @ApiResponse({
     status: 200,
     description: 'Medicamentos con stock bajo',
@@ -70,6 +81,7 @@ export class InventoryController {
   }
 
   @Get('medications/:id')
+  @Roles(Role.ADMIN, Role.RECEPTIONIST, Role.DOCTOR, Role.NURSE)
   @ApiOperation({ summary: 'Obtener un medicamento por ID' })
   @ApiParam({ name: 'id', description: 'UUID del medicamento' })
   @ApiResponse({
@@ -83,6 +95,7 @@ export class InventoryController {
   }
 
   @Patch('medications/:id')
+  @Roles(Role.ADMIN, Role.RECEPTIONIST, Role.NURSE)
   @ApiOperation({ summary: 'Actualizar un medicamento' })
   @ApiParam({ name: 'id', description: 'UUID del medicamento' })
   @ApiResponse({
@@ -99,6 +112,7 @@ export class InventoryController {
   }
 
   @Delete('medications/:id')
+  @Roles(Role.ADMIN, Role.RECEPTIONIST, Role.NURSE)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Desactivar un medicamento (soft delete)' })
   @ApiParam({ name: 'id', description: 'UUID del medicamento' })
@@ -109,6 +123,7 @@ export class InventoryController {
   }
 
   @Patch('medications/:id/adjust-stock')
+  @Roles(Role.ADMIN, Role.RECEPTIONIST, Role.NURSE)
   @ApiOperation({ summary: 'Ajustar stock manualmente (inventario físico)' })
   @ApiParam({ name: 'id', description: 'UUID del medicamento' })
   @ApiResponse({
@@ -116,7 +131,10 @@ export class InventoryController {
     description: 'Stock ajustado y movimiento registrado',
     type: InventoryMovement,
   })
-  @ApiResponse({ status: 400, description: 'El stock nuevo es igual al actual' })
+  @ApiResponse({
+    status: 400,
+    description: 'El stock nuevo es igual al actual',
+  })
   @ApiResponse({ status: 404, description: 'Medicamento no encontrado' })
   adjustStock(
     @Param('id', ParseUUIDPipe) id: string,
@@ -130,19 +148,24 @@ export class InventoryController {
   // =========================
 
   @Post('movements')
+  @Roles(Role.ADMIN, Role.RECEPTIONIST, Role.NURSE)
   @ApiOperation({ summary: 'Registrar movimiento de inventario (IN / OUT)' })
   @ApiResponse({
     status: 201,
     description: 'Movimiento registrado y stock actualizado',
     type: InventoryMovement,
   })
-  @ApiResponse({ status: 400, description: 'Stock insuficiente o datos inválidos' })
+  @ApiResponse({
+    status: 400,
+    description: 'Stock insuficiente o datos inválidos',
+  })
   @ApiResponse({ status: 404, description: 'Medicamento no encontrado' })
   createMovement(@Body() dto: CreateInventoryMovementDto) {
     return this.inventoryService.createMovement(dto);
   }
 
   @Get('movements')
+  @Roles(Role.ADMIN, Role.RECEPTIONIST, Role.DOCTOR, Role.NURSE)
   @ApiOperation({ summary: 'Listar todos los movimientos de inventario' })
   @ApiResponse({
     status: 200,
@@ -154,6 +177,7 @@ export class InventoryController {
   }
 
   @Get('movements/medication/:medicationId')
+  @Roles(Role.ADMIN, Role.RECEPTIONIST, Role.DOCTOR, Role.NURSE)
   @ApiOperation({ summary: 'Listar movimientos de un medicamento' })
   @ApiParam({ name: 'medicationId', description: 'UUID del medicamento' })
   @ApiResponse({

@@ -97,7 +97,124 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
 
+## Modulo de autenticacion y usuarios
 
+### Auth
+
+POST: /auth/login
+Iniciar sesion.
+Body: email, password
+
+### Usuarios (recopilatorio)
+
+Todos los endpoints de usuarios requieren autenticacion JWT y rol ADMIN.
+
+POST: /users
+Crear un usuario indicando el rol manualmente.
+Body: fullName, email, password, role, isActive
+
+GET: /users
+Listar todos los usuarios.
+Sin body
+
+GET: /users/id
+Obtener usuario por ID.
+Sin body
+
+PATCH: /users/id
+Actualizar usuario general. Permite modificar role, password, fullName, email e isActive.
+
+DELETE: /users/id
+Eliminar usuario.
+Sin body
+
+### Administradores
+
+POST: /users/admins
+Crear administrador. El rol se asigna automaticamente como ADMIN.
+Body: fullName, email, password, isActive
+
+GET: /users/admins
+Listar administradores.
+Sin body
+
+GET: /users/admins/id
+Obtener administrador por ID.
+Sin body
+
+PATCH: /users/admins/id
+Actualizar administrador sin cambiar rol.
+Body opcional: fullName, email, password, isActive
+
+DELETE: /users/admins/id
+Eliminar administrador.
+Sin body
+
+### Doctores
+
+POST: /users/doctors
+Crear doctor. El rol se asigna automaticamente como DOCTOR.
+Body: fullName, email, password, isActive
+
+GET: /users/doctors
+Listar doctores.
+Sin body
+
+GET: /users/doctors/id
+Obtener doctor por ID.
+Sin body
+
+PATCH: /users/doctors/id
+Actualizar doctor sin cambiar rol.
+Body opcional: fullName, email, password, isActive
+
+DELETE: /users/doctors/id
+Eliminar doctor.
+Sin body
+
+### Enfermeros
+
+POST: /users/nurses
+Crear enfermero. El rol se asigna automaticamente como NURSE.
+Body: fullName, email, password, isActive
+
+GET: /users/nurses
+Listar enfermeros.
+Sin body
+
+GET: /users/nurses/id
+Obtener enfermero por ID.
+Sin body
+
+PATCH: /users/nurses/id
+Actualizar enfermero sin cambiar rol.
+Body opcional: fullName, email, password, isActive
+
+DELETE: /users/nurses/id
+Eliminar enfermero.
+Sin body
+
+### Recepcionistas
+
+POST: /users/receptionists
+Crear recepcionista. El rol se asigna automaticamente como RECEPTIONIST.
+Body: fullName, email, password, isActive
+
+GET: /users/receptionists
+Listar recepcionistas.
+Sin body
+
+GET: /users/receptionists/id
+Obtener recepcionista por ID.
+Sin body
+
+PATCH: /users/receptionists/id
+Actualizar recepcionista sin cambiar rol.
+Body opcional: fullName, email, password, isActive
+
+DELETE: /users/receptionists/id
+Eliminar recepcionista.
+Sin body
 
 ## Módulo de pacientes
 
@@ -174,7 +291,6 @@ Transición de estado inválida (Prueba de error - 400)
 
 Id inválido o cita no encontrada (Prueba de error)
 
-
 ## Módulo de consultas (Consultations)
 
 ### Endpoints (Requieren autenticación JWT)
@@ -222,5 +338,3 @@ En el body se ingresa el valor que se quiera modificar, por ejemplo: paymentType
 DELETE: /Billing/:id - Requiere el rol ADMIN o RECEPTIONIST
 Cancelar una factura.
 Sin body
-
-

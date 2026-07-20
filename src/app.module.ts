@@ -36,7 +36,9 @@ import { BillingModule } from './billing/billing.module';
 
         autoLoadEntities: true,
 
-        synchronize: true,
+        synchronize:
+          config.get<string>('NODE_ENV') !== 'production' &&
+          config.get<string>('TYPEORM_SYNC', 'true') === 'true',
       }),
     }),
 
