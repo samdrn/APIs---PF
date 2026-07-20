@@ -18,7 +18,7 @@ const VALID_UUID = '550e8400-e29b-41d4-a716-446655440000';
 const DOCTOR_UUID = '550e8400-e29b-41d4-a716-446655440001';
 const PATIENT_UUID = '550e8400-e29b-41d4-a716-446655440002';
 
-const futureDate = new Date(Date.now() + 1000 * 60 * 60 * 24 * 30);
+const futureDate = new Date('2030-01-01T15:00:00.000Z');
 
 const mockDoctor: Partial<User> = {
   id: DOCTOR_UUID,
@@ -39,6 +39,7 @@ const mockAppointment: Partial<Appointment> = {
   id: VALID_UUID,
   description: 'Consulta general',
   scheduledAt: futureDate,
+  durationMinutes: 30,
   status: Status.PENDING,
   doctor: mockDoctor as User,
   patient: mockPatient as Patient,
@@ -46,11 +47,19 @@ const mockAppointment: Partial<Appointment> = {
   updatedAt: new Date(),
 };
 
+const mockAppointmentQueryBuilder = {
+  leftJoin: jest.fn().mockReturnThis(),
+  where: jest.fn().mockReturnThis(),
+  andWhere: jest.fn().mockReturnThis(),
+  getOne: jest.fn(),
+};
+
 const mockAppointmentRepository = {
   create: jest.fn(),
   findOne: jest.fn(),
   find: jest.fn(),
   save: jest.fn(),
+  createQueryBuilder: jest.fn(),
 };
 
 const mockUserRepository = {
@@ -85,6 +94,10 @@ describe('AppointmentsService', () => {
     }).compile();
 
     service = module.get<AppointmentsService>(AppointmentsService);
+    mockAppointmentRepository.createQueryBuilder.mockReturnValue(
+      mockAppointmentQueryBuilder,
+    );
+    mockAppointmentQueryBuilder.getOne.mockResolvedValue(null);
   });
 
   afterEach(() => {
@@ -95,7 +108,7 @@ describe('AppointmentsService', () => {
     it('debe crear una cita correctamente', async () => {
       mockUserRepository.findOne.mockResolvedValue(mockDoctor);
       mockPatientRepository.findOne.mockResolvedValue(mockPatient);
-      mockAppointmentRepository.findOne.mockResolvedValue(null);
+      mockAppointmentQueryBuilder.getOne.mockResolvedValue(null);
       mockAppointmentRepository.create.mockReturnValue(mockAppointment);
       mockAppointmentRepository.save.mockResolvedValue(mockAppointment);
 
@@ -170,7 +183,7 @@ describe('AppointmentsService', () => {
     it('debe dar error si el médico ya tiene una cita en ese horario', async () => {
       mockUserRepository.findOne.mockResolvedValue(mockDoctor);
       mockPatientRepository.findOne.mockResolvedValue(mockPatient);
-      mockAppointmentRepository.findOne.mockResolvedValue(mockAppointment);
+      mockAppointmentQueryBuilder.getOne.mockResolvedValue(mockAppointment);
 
       await expect(
         service.create({

@@ -1,19 +1,23 @@
 import {
+  BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
-  BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Appointment } from '../appointments/entities/appointment.entity';
-import { Consultation } from './entities/consultations.entity';
-import { CreateConsultationDto } from './dto/create-consultation.dto';
-import { Status } from '../appointments/enums/status.enum';
-import { User } from '../users/entities/user.entity';
-import { Patient } from '../patients/entities/patient.entity';
-import { Role } from '../common/enums/role.enum';
 
-const DIAGNOSTIC_REGEX = /^[A-Z]{2}[0-9]{2,}$/;
+import { Appointment } from '../appointments/entities/appointment.entity';
+import { Status } from '../appointments/enums/status.enum';
+import { AuthenticatedUser } from '../auth/types/authenticated-user.type';
+import { Role } from '../common/enums/role.enum';
+import { Patient } from '../patients/entities/patient.entity';
+import { User } from '../users/entities/user.entity';
+
+import { CreateConsultationDto } from './dto/create-consultation.dto';
+import { Consultation } from './entities/consultations.entity';
+
+const CIE10_REGEX = /^[A-TV-Z][0-9]{2}(?:\.[0-9A-TV-Z]{1,4})?$/i;
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -44,10 +48,10 @@ function resolveRelationId(id?: string, relation?: RelationInput): string {
 export class ConsultationsService {
   constructor(
     @InjectRepository(Appointment)
-    private appointmentRepository: Repository<Appointment>,
+    private readonly appointmentRepository: Repository<Appointment>,
 
     @InjectRepository(Consultation)
-    private consultationRepository: Repository<Consultation>,
+    private readonly consultationRepository: Repository<Consultation>,
 
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
@@ -56,8 +60,10 @@ export class ConsultationsService {
     private readonly patientRepository: Repository<Patient>,
   ) {}
 
-  async create(dto: CreateConsultationInput): Promise<Consultation> {
-    // El DTO manda UUIDs (string), no objetos
+  async create(
+    dto: CreateConsultationInput,
+    user?: AuthenticatedUser,
+  ): Promise<Consultation> {
     const appointmentId = resolveRelationId(dto.appointmentId, dto.appointment);
     const doctorId = resolveRelationId(dto.doctorId, dto.doctor);
     const patientId = resolveRelationId(dto.patientId, dto.patient);
@@ -100,7 +106,13 @@ export class ConsultationsService {
       appointment.patient?.id !== patientId
     ) {
       throw new BadRequestException(
-        'El doctor y paciente debe coincidir con los de la cita',
+        'El doctor y paciente deben coincidir con los de la cita',
+      );
+    }
+
+    if (user?.role === Role.DOCTOR && doctorId !== user.sub) {
+      throw new ForbiddenException(
+        'El doctor solo puede crear consultas de sus propias citas',
       );
     }
 
@@ -122,38 +134,46 @@ export class ConsultationsService {
 
     if (suggestedNext.getTime() < Date.now()) {
       throw new BadRequestException(
-        'La fecha de la próxima cita debe ser futura',
+        'La fecha de la proxima cita debe ser futura',
       );
     }
 
-    // El regex exige 2 letras + números: AA00, AB12, etc.
-    if (!DIAGNOSTIC_REGEX.test(dto.diagnostic)) {
+    const diagnostic = dto.diagnostic.toUpperCase();
+
+    if (!CIE10_REGEX.test(diagnostic)) {
       throw new BadRequestException(
-        'Codigo de diagnostico invalido (ejemplo válido: AA00)',
+        'Codigo CIE-10 invalido (ejemplo valido: A00 o A00.0)',
       );
     }
 
     const consultation = this.consultationRepository.create({
-      diagnostic: dto.diagnostic,
+      diagnostic,
       comments: dto.comments,
       suggestedNext,
-      doctor, // entidad real
-      patient, // entidad real
-      appointment, // entidad real
+      doctor,
+      patient,
+      appointment,
     });
 
     return this.consultationRepository.save(consultation);
   }
 
-  async findAll(): Promise<Consultation[]> {
+  async findAll(user?: AuthenticatedUser): Promise<Consultation[]> {
+    if (user?.role === Role.DOCTOR) {
+      return this.consultationRepository.find({
+        where: { doctor: { id: user.sub } },
+        order: { createdAt: 'ASC' },
+      });
+    }
+
     return this.consultationRepository.find({
       order: { createdAt: 'ASC' },
     });
   }
 
-  async findById(id: string): Promise<Consultation> {
+  async findById(id: string, user?: AuthenticatedUser): Promise<Consultation> {
     if (!UUID_REGEX.test(id)) {
-      throw new BadRequestException(`El #${id} no es un UUID válido`);
+      throw new BadRequestException(`El #${id} no es un UUID valido`);
     }
 
     const consultation = await this.consultationRepository.findOne({
@@ -161,24 +181,32 @@ export class ConsultationsService {
     });
 
     if (!consultation) {
-      throw new NotFoundException(`Cita #${id} no encontrada`);
+      throw new NotFoundException(`Consulta #${id} no encontrada`);
     }
+
+    this.ensureCanReadConsultation(consultation, user);
 
     return consultation;
   }
 
-  async getPatientHistory(patientId: string): Promise<Consultation[]> {
+  async getPatientHistory(
+    patientId: string,
+    user?: AuthenticatedUser,
+  ): Promise<Consultation[]> {
     if (!UUID_REGEX.test(patientId)) {
-      throw new BadRequestException(`El #${patientId} no es un UUID válido`);
+      throw new BadRequestException(`El #${patientId} no es un UUID valido`);
     }
 
-    const history = await this.consultationRepository.findBy({
-      patient: {
-        id: patientId,
-      },
-    });
+    await this.ensureCanReadPatientHistory(patientId, user);
 
-    return history;
+    return this.consultationRepository.find({
+      where: {
+        patient: {
+          id: patientId,
+        },
+      },
+      order: { createdAt: 'ASC' },
+    });
   }
 
   async seedConsultations(doctor: User): Promise<void> {
@@ -194,17 +222,17 @@ export class ConsultationsService {
 
     const seeds = [
       {
-        diagnostic: 'AA00',
+        diagnostic: 'A00',
         comments: 'Comentario test',
         suggestedNext: new Date('2026-09-02T09:00:00.000Z'),
       },
       {
-        diagnostic: 'AA01',
+        diagnostic: 'A01',
         comments: 'Comentario test 1',
         suggestedNext: new Date('2026-09-03T09:00:00.000Z'),
       },
       {
-        diagnostic: 'AA02',
+        diagnostic: 'A02',
         comments: 'Comentario test 2',
         suggestedNext: new Date('2026-09-04T09:00:00.000Z'),
       },
@@ -237,5 +265,46 @@ export class ConsultationsService {
         await this.consultationRepository.save(consultation);
       }
     }
+  }
+
+  private ensureCanReadConsultation(
+    consultation: Consultation,
+    user?: AuthenticatedUser,
+  ): void {
+    if (!user || user.role === Role.ADMIN) {
+      return;
+    }
+
+    if (user.role === Role.DOCTOR && consultation.doctor.id === user.sub) {
+      return;
+    }
+
+    throw new ForbiddenException('No tiene acceso a esta consulta');
+  }
+
+  private async ensureCanReadPatientHistory(
+    patientId: string,
+    user?: AuthenticatedUser,
+  ): Promise<void> {
+    if (!user || user.role === Role.ADMIN) {
+      return;
+    }
+
+    if (user.role === Role.DOCTOR) {
+      const appointment = await this.appointmentRepository.findOne({
+        where: {
+          patient: { id: patientId },
+          doctor: { id: user.sub },
+        },
+      });
+
+      if (appointment) {
+        return;
+      }
+    }
+
+    throw new ForbiddenException(
+      'No tiene acceso al historial de este paciente',
+    );
   }
 }

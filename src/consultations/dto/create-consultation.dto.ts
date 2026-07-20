@@ -1,11 +1,24 @@
-import { IsString, IsNotEmpty, IsUUID, IsDateString } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsUUID,
+  IsDateString,
+  Matches,
+} from 'class-validator';
 
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateConsultationDto {
-  @ApiProperty({ example: 'A00' })
+  @ApiProperty({
+    example: 'A00.0',
+    description: 'Codigo CIE-10: letra + 2 digitos, con decimal opcional',
+    pattern: '^[A-TV-Z][0-9]{2}(?:\\.[0-9A-TV-Z]{1,4})?$',
+  })
   @IsString()
   @IsNotEmpty()
+  @Matches(/^[A-TV-Z][0-9]{2}(?:\.[0-9A-TV-Z]{1,4})?$/i, {
+    message: 'diagnostic debe ser un codigo CIE-10 valido, ejemplo A00 o A00.0',
+  })
   diagnostic: string;
 
   @ApiProperty({

@@ -1,4 +1,14 @@
-import { IsString, IsNotEmpty, IsUUID, IsDateString } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsString,
+  IsNotEmpty,
+  IsUUID,
+  IsDateString,
+  IsInt,
+  IsOptional,
+  Min,
+  Max,
+} from 'class-validator';
 
 import { ApiProperty } from '@nestjs/swagger';
 
@@ -22,4 +32,12 @@ export class CreateAppointmentDto {
   @IsUUID()
   @IsNotEmpty()
   patientId: string;
+
+  @ApiProperty({ example: 30, required: false })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(15)
+  @Max(180)
+  durationMinutes?: number;
 }

@@ -28,6 +28,10 @@ export class Appointment {
   @Column({ type: 'timestamp' })
   scheduledAt: Date;
 
+  @ApiProperty({ example: 30 })
+  @Column({ type: 'int', default: 30 })
+  durationMinutes: number;
+
   @ApiProperty({ enum: Status, example: Status.PENDING })
   @Column({ type: 'enum', enum: Status, default: Status.PENDING })
   status: Status;

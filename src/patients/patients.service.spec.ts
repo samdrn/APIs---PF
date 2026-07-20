@@ -1,9 +1,17 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  ConflictException,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
+import { Appointment } from '../appointments/entities/appointment.entity';
+import { Billing } from '../billing/entities/billing.entity';
+import { Consultation } from '../consultations/entities/consultations.entity';
 import { PatientsService } from './patients.service';
 import { Patient } from './entities/patient.entity';
+import { Prescription } from '../prescriptions/entities/prescription.entity';
 
 const mockPatient = {
   id: '550e8400-e29b-41d4-a716-446655440000',
@@ -36,6 +44,11 @@ const mockRepository = {
   save: jest.fn(),
 };
 
+const mockRelationRepository = {
+  find: jest.fn(),
+  findOne: jest.fn(),
+};
+
 describe('PatientsService', () => {
   let service: PatientsService;
   let repository: Repository<Patient>;
@@ -47,6 +60,22 @@ describe('PatientsService', () => {
         {
           provide: getRepositoryToken(Patient),
           useValue: mockRepository,
+        },
+        {
+          provide: getRepositoryToken(Appointment),
+          useValue: mockRelationRepository,
+        },
+        {
+          provide: getRepositoryToken(Consultation),
+          useValue: mockRelationRepository,
+        },
+        {
+          provide: getRepositoryToken(Prescription),
+          useValue: mockRelationRepository,
+        },
+        {
+          provide: getRepositoryToken(Billing),
+          useValue: mockRelationRepository,
         },
       ],
     }).compile();
@@ -84,7 +113,11 @@ describe('PatientsService', () => {
 
       await expect(
         service.createPatient(
-          { fullName: 'Otro Juan', birthDate: new Date('1999-04-04'), email: 'juanperez@gmail.com' },
+          {
+            fullName: 'Otro Juan',
+            birthDate: new Date('1999-04-04'),
+            email: 'juanperez@gmail.com',
+          },
           mockUser as any,
         ),
       ).rejects.toThrow(ConflictException);
@@ -117,13 +150,17 @@ describe('PatientsService', () => {
     it('debe devolver un paciente por ID', async () => {
       mockRepository.findOne.mockResolvedValue(mockPatient);
 
-      const result = await service.findById('550e8400-e29b-41d4-a716-446655440000');
+      const result = await service.findById(
+        '550e8400-e29b-41d4-a716-446655440000',
+      );
 
       expect(result).toEqual(mockPatient);
     });
 
     it('debe dar error si el ID no es UUID válido', async () => {
-      await expect(service.findById('id-invalido')).rejects.toThrow(BadRequestException);
+      await expect(service.findById('id-invalido')).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('debe dar error si el paciente no existe', async () => {
@@ -141,9 +178,12 @@ describe('PatientsService', () => {
       mockRepository.findOne.mockResolvedValue(mockPatient);
       mockRepository.save.mockResolvedValue(updatedPatient);
 
-      const result = await service.updatePatient('550e8400-e29b-41d4-a716-446655440000', {
-        phone: '+503 6700-7000',
-      });
+      const result = await service.updatePatient(
+        '550e8400-e29b-41d4-a716-446655440000',
+        {
+          phone: '+503 6700-7000',
+        },
+      );
 
       expect(result.phone).toEqual('+503 6700-7000');
       expect(mockRepository.save).toHaveBeenCalled();
@@ -153,7 +193,9 @@ describe('PatientsService', () => {
       mockRepository.findOne.mockResolvedValue(null);
 
       await expect(
-        service.updatePatient('550e8400-e29b-41d4-a716-446655440000', { phone: '+503 6700-7000' }),
+        service.updatePatient('550e8400-e29b-41d4-a716-446655440000', {
+          phone: '+503 6700-7000',
+        }),
       ).rejects.toThrow(NotFoundException);
     });
   });
@@ -161,9 +203,14 @@ describe('PatientsService', () => {
   describe('remove', () => {
     it('debe desactivar un paciente correctamente', async () => {
       mockRepository.findOne.mockResolvedValue({ ...mockPatient });
-      mockRepository.save.mockResolvedValue({ ...mockPatient, isActive: false });
+      mockRepository.save.mockResolvedValue({
+        ...mockPatient,
+        isActive: false,
+      });
 
-      const result = await service.deletePatient('550e8400-e29b-41d4-a716-446655440000');
+      const result = await service.deletePatient(
+        '550e8400-e29b-41d4-a716-446655440000',
+      );
 
       expect(result.message).toContain('desactivado correctamente');
       expect(mockRepository.save).toHaveBeenCalled();

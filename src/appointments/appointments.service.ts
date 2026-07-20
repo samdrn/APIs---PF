@@ -3,9 +3,10 @@ import {
   NotFoundException,
   ConflictException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Not, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 
 import { Appointment } from './entities/appointment.entity';
 import { Status } from './enums/status.enum';
@@ -15,6 +16,7 @@ import { UpdateAppointmentDto } from './dto/update-appointment.dto';
 import { User } from '../users/entities/user.entity';
 import { Patient } from '../patients/entities/patient.entity';
 import { Role } from '../common/enums/role.enum';
+import { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -61,11 +63,19 @@ export class AppointmentsService {
       throw new BadRequestException('La fecha de la cita debe ser futura');
     }
 
-    await this.ensureDoctorAvailability(dto.doctorId, scheduledAt);
+    const durationMinutes = dto.durationMinutes ?? 30;
+    this.validateScheduleWindow(scheduledAt, durationMinutes);
+
+    await this.ensureDoctorAvailability(
+      dto.doctorId,
+      scheduledAt,
+      durationMinutes,
+    );
 
     const appointment = this.appointmentRepository.create({
       description: dto.description,
       scheduledAt,
+      durationMinutes,
       status: Status.PENDING,
       doctor,
       patient,
@@ -74,13 +84,20 @@ export class AppointmentsService {
     return this.appointmentRepository.save(appointment);
   }
 
-  async findAll(): Promise<Appointment[]> {
+  async findAll(user?: AuthenticatedUser): Promise<Appointment[]> {
+    if (user?.role === Role.DOCTOR) {
+      return this.appointmentRepository.find({
+        where: { doctor: { id: user.sub } },
+        order: { scheduledAt: 'ASC' },
+      });
+    }
+
     return this.appointmentRepository.find({
       order: { scheduledAt: 'ASC' },
     });
   }
 
-  async findById(id: string): Promise<Appointment> {
+  async findById(id: string, user?: AuthenticatedUser): Promise<Appointment> {
     if (!UUID_REGEX.test(id)) {
       throw new BadRequestException(`El #${id} no es un UUID válido`);
     }
@@ -93,18 +110,22 @@ export class AppointmentsService {
       throw new NotFoundException(`Cita #${id} no encontrada`);
     }
 
+    this.ensureCanReadAppointment(appointment, user);
+
     return appointment;
   }
 
-  async confirm(id: string): Promise<Appointment> {
-    const appointment = await this.findById(id);
+  async confirm(id: string, user?: AuthenticatedUser): Promise<Appointment> {
+    const appointment = await this.findById(id, user);
 
     if (appointment.status === Status.CANCELLED) {
       throw new BadRequestException('No se puede confirmar una cita cancelada');
     }
 
     if (appointment.status === Status.COMPLETED) {
-      throw new BadRequestException('No se puede confirmar una cita completada');
+      throw new BadRequestException(
+        'No se puede confirmar una cita completada',
+      );
     }
 
     if (appointment.status === Status.CONFIRMED) {
@@ -116,8 +137,8 @@ export class AppointmentsService {
     return this.appointmentRepository.save(appointment);
   }
 
-  async cancel(id: string): Promise<Appointment> {
-    const appointment = await this.findById(id);
+  async cancel(id: string, user?: AuthenticatedUser): Promise<Appointment> {
+    const appointment = await this.findById(id, user);
 
     if (appointment.status === Status.CANCELLED) {
       throw new BadRequestException('La cita ya está cancelada');
@@ -132,8 +153,8 @@ export class AppointmentsService {
     return this.appointmentRepository.save(appointment);
   }
 
-  async complete(id: string): Promise<Appointment> {
-    const appointment = await this.findById(id);
+  async complete(id: string, user?: AuthenticatedUser): Promise<Appointment> {
+    const appointment = await this.findById(id, user);
 
     if (appointment.status !== Status.CONFIRMED) {
       throw new BadRequestException(
@@ -168,7 +189,9 @@ export class AppointmentsService {
       }
 
       if (doctor.role !== Role.DOCTOR) {
-        throw new BadRequestException('El usuario seleccionado no es un médico');
+        throw new BadRequestException(
+          'El usuario seleccionado no es un médico',
+        );
       }
 
       appointment.doctor = doctor;
@@ -188,9 +211,19 @@ export class AppointmentsService {
       appointment.scheduledAt = scheduledAt;
     }
 
+    if (dto.durationMinutes) {
+      appointment.durationMinutes = dto.durationMinutes;
+    }
+
+    this.validateScheduleWindow(
+      appointment.scheduledAt,
+      appointment.durationMinutes,
+    );
+
     await this.ensureDoctorAvailability(
       appointment.doctor.id,
       appointment.scheduledAt,
+      appointment.durationMinutes,
       appointment.id,
     );
 
@@ -200,22 +233,90 @@ export class AppointmentsService {
   private async ensureDoctorAvailability(
     doctorId: string,
     scheduledAt: Date,
+    durationMinutes: number,
     ignoreAppointmentId?: string,
   ): Promise<void> {
-    const conflict = await this.appointmentRepository.findOne({
-      where: {
-        doctor: { id: doctorId },
-        scheduledAt,
-        status: In([Status.PENDING, Status.CONFIRMED]),
-        ...(ignoreAppointmentId ? { id: Not(ignoreAppointmentId) } : {}),
-      },
-    });
+    const endAt = new Date(scheduledAt.getTime() + durationMinutes * 60_000);
+
+    const query = this.appointmentRepository
+      .createQueryBuilder('appointment')
+      .leftJoin('appointment.doctor', 'doctor')
+      .where('doctor.id = :doctorId', { doctorId })
+      .andWhere('appointment.status IN (:...statuses)', {
+        statuses: [Status.PENDING, Status.CONFIRMED],
+      })
+      .andWhere('appointment.scheduledAt < :endAt', { endAt })
+      .andWhere(
+        `(appointment.scheduledAt + (appointment.durationMinutes * interval '1 minute')) > :scheduledAt`,
+        { scheduledAt },
+      );
+
+    if (ignoreAppointmentId) {
+      query.andWhere('appointment.id != :ignoreAppointmentId', {
+        ignoreAppointmentId,
+      });
+    }
+
+    const conflict = await query.getOne();
 
     if (conflict) {
       throw new ConflictException(
         'El médico ya tiene una cita agendada en ese horario',
       );
     }
+  }
+
+  private validateScheduleWindow(
+    scheduledAt: Date,
+    durationMinutes: number,
+  ): void {
+    const minutes = scheduledAt.getMinutes();
+    const day = scheduledAt.getDay();
+    const startHour = scheduledAt.getHours();
+    const endAt = new Date(scheduledAt.getTime() + durationMinutes * 60_000);
+    const endHour = endAt.getHours();
+
+    if (day === 0 || day === 6) {
+      throw new BadRequestException(
+        'Las citas solo se agendan de lunes a viernes',
+      );
+    }
+
+    if (minutes % 15 !== 0) {
+      throw new BadRequestException(
+        'La cita debe iniciar en intervalos de 15 minutos',
+      );
+    }
+
+    if (
+      startHour < 7 ||
+      endHour > 18 ||
+      (endHour === 18 && endAt.getMinutes() > 0)
+    ) {
+      throw new BadRequestException(
+        'La cita debe estar dentro del horario 07:00-18:00',
+      );
+    }
+  }
+
+  private ensureCanReadAppointment(
+    appointment: Appointment,
+    user?: AuthenticatedUser,
+  ): void {
+    if (
+      !user ||
+      user.role === Role.ADMIN ||
+      user.role === Role.RECEPTIONIST ||
+      user.role === Role.NURSE
+    ) {
+      return;
+    }
+
+    if (user.role === Role.DOCTOR && appointment.doctor.id === user.sub) {
+      return;
+    }
+
+    throw new ForbiddenException('No tiene acceso a esta cita');
   }
 
   async seedAppointments(doctor: User): Promise<void> {

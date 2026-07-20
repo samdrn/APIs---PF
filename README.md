@@ -25,6 +25,12 @@
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
 
+## Documentacion del proyecto
+
+- Matriz formal de permisos: [docs/permissions-matrix.md](docs/permissions-matrix.md)
+- Coleccion Postman con flujos por rol: [postman/clinica-expedientes.postman_collection.json](postman/clinica-expedientes.postman_collection.json)
+- Swagger local: `http://localhost:3000/docs`
+
 ## Project setup
 
 ```bash

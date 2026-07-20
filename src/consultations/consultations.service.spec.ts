@@ -1,9 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import {
-  BadRequestException,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Repository } from 'typeorm';
 
 import { ConsultationsService } from './consultations.service';
@@ -38,7 +35,7 @@ describe('ConsultationsService', () => {
 
   const consultation: Consultation = {
     id: 'consultation-id',
-    diagnostic: 'AA00',
+    diagnostic: 'A00',
     comments: 'comments',
     suggestedNext: new Date('2030-01-01'),
     doctor,
@@ -95,7 +92,7 @@ describe('ConsultationsService', () => {
 
   describe('create', () => {
     const dto = {
-      diagnostic: 'AA00',
+      diagnostic: 'A00',
       comments: 'comments',
       suggestedNext: new Date('2030-01-01T00:00:00.000Z'),
       appointment,
@@ -124,17 +121,13 @@ describe('ConsultationsService', () => {
         appointment,
       });
 
-      expect(consultationRepository.save).toHaveBeenCalledWith(
-        consultation,
-      );
+      expect(consultationRepository.save).toHaveBeenCalledWith(consultation);
     });
 
     it('should throw if appointment does not exist', async () => {
       appointmentRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.create(dto)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.create(dto)).rejects.toThrow(NotFoundException);
     });
 
     it('should throw if patient does not exist', async () => {
@@ -142,9 +135,7 @@ describe('ConsultationsService', () => {
       patientRepository.findOne.mockResolvedValue(null);
       userRepository.findOne.mockResolvedValue(doctor);
 
-      await expect(service.create(dto)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.create(dto)).rejects.toThrow(NotFoundException);
     });
 
     it('should throw if doctor does not exist', async () => {
@@ -152,9 +143,7 @@ describe('ConsultationsService', () => {
       patientRepository.findOne.mockResolvedValue(patient);
       userRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.create(dto)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.create(dto)).rejects.toThrow(NotFoundException);
     });
 
     it('should throw if appointment doctor does not match dto doctor', async () => {
@@ -168,9 +157,7 @@ describe('ConsultationsService', () => {
       patientRepository.findOne.mockResolvedValue(patient);
       userRepository.findOne.mockResolvedValue(doctor);
 
-      await expect(service.create(dto)).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(service.create(dto)).rejects.toThrow(BadRequestException);
     });
 
     it('should throw if appointment patient does not match dto patient', async () => {
@@ -184,9 +171,7 @@ describe('ConsultationsService', () => {
       patientRepository.findOne.mockResolvedValue(patient);
       userRepository.findOne.mockResolvedValue(doctor);
 
-      await expect(service.create(dto)).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(service.create(dto)).rejects.toThrow(BadRequestException);
     });
 
     it('should throw if appointment is not confirmed', async () => {
@@ -198,9 +183,7 @@ describe('ConsultationsService', () => {
       patientRepository.findOne.mockResolvedValue(patient);
       userRepository.findOne.mockResolvedValue(doctor);
 
-      await expect(service.create(dto)).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(service.create(dto)).rejects.toThrow(BadRequestException);
     });
 
     it('should throw if suggested date is in the past', async () => {
@@ -266,46 +249,42 @@ describe('ConsultationsService', () => {
     it('should throw if consultation does not exist', async () => {
       consultationRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.findById(id)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.findById(id)).rejects.toThrow(NotFoundException);
     });
   });
 
   describe('getPatientHistory', () => {
-    const patientId =
-      '550e8400-e29b-41d4-a716-446655440000';
+    const patientId = '550e8400-e29b-41d4-a716-446655440000';
 
     it('should return patient history', async () => {
-      consultationRepository.findBy.mockResolvedValue([
-        consultation,
-      ]);
+      consultationRepository.find.mockResolvedValue([consultation]);
 
-      const result =
-        await service.getPatientHistory(patientId);
+      const result = await service.getPatientHistory(patientId);
 
       expect(result).toEqual([consultation]);
 
-      expect(consultationRepository.findBy).toHaveBeenCalledWith({
-        patient: {
-          id: patientId,
+      expect(consultationRepository.find).toHaveBeenCalledWith({
+        where: {
+          patient: {
+            id: patientId,
+          },
         },
+        order: { createdAt: 'ASC' },
       });
     });
 
     it('should return empty history', async () => {
-      consultationRepository.findBy.mockResolvedValue([]);
+      consultationRepository.find.mockResolvedValue([]);
 
-      const result =
-        await service.getPatientHistory(patientId);
+      const result = await service.getPatientHistory(patientId);
 
       expect(result).toEqual([]);
     });
 
     it('should throw for invalid uuid', async () => {
-      await expect(
-        service.getPatientHistory('abc'),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.getPatientHistory('abc')).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 });

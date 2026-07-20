@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   HttpCode,
   HttpStatus,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -50,24 +51,29 @@ export class PrescriptionsController {
     status: 404,
     description: 'Consulta o medicamento no encontrado',
   })
-  create(@Body() createPrescriptionDto: CreatePrescriptionDto) {
-    return this.prescriptionsService.create(createPrescriptionDto);
+  @ApiResponse({
+    status: 403,
+    description: 'Sin permiso para crear esta receta',
+  })
+  create(@Body() createPrescriptionDto: CreatePrescriptionDto, @Req() req) {
+    return this.prescriptionsService.create(createPrescriptionDto, req.user);
   }
 
   @Get()
-  @Roles(Role.ADMIN, Role.DOCTOR, Role.NURSE)
-  @ApiOperation({ summary: 'Listar todas las recetas activas' })
+  @Roles(Role.ADMIN, Role.DOCTOR)
+  @ApiOperation({ summary: 'Listar recetas activas segun permisos del rol' })
   @ApiResponse({
     status: 200,
     description: 'Lista de recetas',
     type: [Prescription],
   })
-  findAll() {
-    return this.prescriptionsService.findAll();
+  @ApiResponse({ status: 403, description: 'Sin permiso para leer recetas' })
+  findAll(@Req() req) {
+    return this.prescriptionsService.findAll(req.user);
   }
 
   @Get('patient/:patientId')
-  @Roles(Role.ADMIN, Role.DOCTOR, Role.NURSE)
+  @Roles(Role.ADMIN, Role.DOCTOR)
   @ApiOperation({ summary: 'Obtener recetas de un paciente' })
   @ApiParam({ name: 'patientId', description: 'UUID del paciente' })
   @ApiResponse({
@@ -75,12 +81,19 @@ export class PrescriptionsController {
     description: 'Recetas del paciente',
     type: [Prescription],
   })
-  findByPatient(@Param('patientId', ParseUUIDPipe) patientId: string) {
-    return this.prescriptionsService.findByPatient(patientId);
+  @ApiResponse({
+    status: 403,
+    description: 'Sin permiso para leer recetas de este paciente',
+  })
+  findByPatient(
+    @Param('patientId', ParseUUIDPipe) patientId: string,
+    @Req() req,
+  ) {
+    return this.prescriptionsService.findByPatient(patientId, req.user);
   }
 
   @Get('consultation/:consultationId')
-  @Roles(Role.ADMIN, Role.DOCTOR, Role.NURSE)
+  @Roles(Role.ADMIN, Role.DOCTOR)
   @ApiOperation({ summary: 'Obtener recetas de una consulta' })
   @ApiParam({ name: 'consultationId', description: 'UUID de la consulta' })
   @ApiResponse({
@@ -90,12 +103,16 @@ export class PrescriptionsController {
   })
   findByConsultation(
     @Param('consultationId', ParseUUIDPipe) consultationId: string,
+    @Req() req,
   ) {
-    return this.prescriptionsService.findByConsultation(consultationId);
+    return this.prescriptionsService.findByConsultation(
+      consultationId,
+      req.user,
+    );
   }
 
   @Get(':id')
-  @Roles(Role.ADMIN, Role.DOCTOR, Role.NURSE)
+  @Roles(Role.ADMIN, Role.DOCTOR)
   @ApiOperation({ summary: 'Obtener una receta por ID' })
   @ApiParam({ name: 'id', description: 'UUID de la receta' })
   @ApiResponse({
@@ -103,9 +120,13 @@ export class PrescriptionsController {
     description: 'Receta encontrada',
     type: Prescription,
   })
+  @ApiResponse({
+    status: 403,
+    description: 'Sin permiso para leer esta receta',
+  })
   @ApiResponse({ status: 404, description: 'Receta no encontrada' })
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.prescriptionsService.findOne(id);
+  findOne(@Param('id', ParseUUIDPipe) id: string, @Req() req) {
+    return this.prescriptionsService.findOne(id, req.user);
   }
 
   @Patch(':id')
@@ -117,12 +138,21 @@ export class PrescriptionsController {
     description: 'Receta actualizada',
     type: Prescription,
   })
+  @ApiResponse({
+    status: 403,
+    description: 'Sin permiso para actualizar esta receta',
+  })
   @ApiResponse({ status: 404, description: 'Receta no encontrada' })
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updatePrescriptionDto: UpdatePrescriptionDto,
+    @Req() req,
   ) {
-    return this.prescriptionsService.update(id, updatePrescriptionDto);
+    return this.prescriptionsService.update(
+      id,
+      updatePrescriptionDto,
+      req.user,
+    );
   }
 
   @Delete(':id')
@@ -134,8 +164,12 @@ export class PrescriptionsController {
     status: 200,
     description: 'Receta eliminada correctamente',
   })
+  @ApiResponse({
+    status: 403,
+    description: 'Sin permiso para eliminar esta receta',
+  })
   @ApiResponse({ status: 404, description: 'Receta no encontrada' })
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.prescriptionsService.remove(id);
+  remove(@Param('id', ParseUUIDPipe) id: string, @Req() req) {
+    return this.prescriptionsService.remove(id, req.user);
   }
 }

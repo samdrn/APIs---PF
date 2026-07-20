@@ -52,16 +52,6 @@ export class BillingController {
     return this.billingService.findAll();
   }
 
-  @Get(':id')
-  @Roles(Role.ADMIN, Role.RECEPTIONIST)
-  @ApiOperation({ summary: 'Obtener una factura por su id' })
-  @ApiParam({ name: 'id', description: 'Uuid de la factura' })
-  @ApiResponse({ status: 200, description: 'Factura encontrada' })
-  @ApiResponse({ status: 404, description: 'Factura no encontrada' })
-  findById(@Param('id') id: string): Promise<Billing> {
-    return this.billingService.findById(id);
-  }
-
   @Get('consultation/:consultationId')
   @Roles(Role.ADMIN, Role.RECEPTIONIST)
   @ApiOperation({ summary: 'Obtener una factura por su consulta' })
@@ -72,6 +62,16 @@ export class BillingController {
     @Param('consultationId') consultationId: string,
   ): Promise<Billing> {
     return this.billingService.findByConsultation(consultationId);
+  }
+
+  @Get(':id')
+  @Roles(Role.ADMIN, Role.RECEPTIONIST)
+  @ApiOperation({ summary: 'Obtener una factura por su id' })
+  @ApiParam({ name: 'id', description: 'Uuid de la factura' })
+  @ApiResponse({ status: 200, description: 'Factura encontrada' })
+  @ApiResponse({ status: 404, description: 'Factura no encontrada' })
+  findById(@Param('id') id: string): Promise<Billing> {
+    return this.billingService.findById(id);
   }
 
   @Patch(':id')

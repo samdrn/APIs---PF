@@ -206,7 +206,7 @@ export class InventoryService {
    * Prescriptions ya descuenta stock al crear receta.
    * Este método deja listo el seed.
    */
- async seedInventory(): Promise<{ medications: number; movements: number }> {
+  async seedInventory(): Promise<{ medications: number; movements: number }> {
     const existing = await this.medicationRepository.count();
     if (existing > 0) {
       return { medications: existing, movements: 0 };

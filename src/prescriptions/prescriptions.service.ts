@@ -1,16 +1,21 @@
 import {
+  BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
-  BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
-import { Prescription } from './entities/prescription.entity';
-import { PrescriptionItem } from './entities/prescription-item.entity';
-import { CreatePrescriptionDto } from './dto/create-prescription.dto';
-import { UpdatePrescriptionDto } from './dto/update-prescription.dto';
+import { DataSource, Repository } from 'typeorm';
+
+import { AuthenticatedUser } from '../auth/types/authenticated-user.type';
+import { Role } from '../common/enums/role.enum';
 import { Consultation } from '../consultations/entities/consultations.entity';
 import { Medication } from '../inventory/entities/medication.entity';
+
+import { CreatePrescriptionDto } from './dto/create-prescription.dto';
+import { UpdatePrescriptionDto } from './dto/update-prescription.dto';
+import { PrescriptionItem } from './entities/prescription-item.entity';
+import { Prescription } from './entities/prescription.entity';
 
 @Injectable()
 export class PrescriptionsService {
@@ -30,17 +35,11 @@ export class PrescriptionsService {
     private readonly dataSource: DataSource,
   ) {}
 
-  /**
-   * Crear una receta médica
-   * - Valida que exista la consulta
-   * - Obtiene doctor y patient desde la consulta
-   * - Valida existencia y stock de cada medicamento
-   * - Descuenta stock automáticamente
-   * - Crea la receta + items en una transacción
-   */
-  async create(dto: CreatePrescriptionDto): Promise<Prescription> {
+  async create(
+    dto: CreatePrescriptionDto,
+    user?: AuthenticatedUser,
+  ): Promise<Prescription> {
     return this.dataSource.transaction(async (manager) => {
-      // 1. Validar consulta
       const consultation = await manager.findOne(Consultation, {
         where: { id: dto.consultationId },
         relations: ['doctor', 'patient'],
@@ -52,7 +51,12 @@ export class PrescriptionsService {
         );
       }
 
-      // 2. Validar medicamentos y stock
+      if (user?.role === Role.DOCTOR && consultation.doctor.id !== user.sub) {
+        throw new ForbiddenException(
+          'El doctor solo puede crear recetas de sus propias consultas',
+        );
+      }
+
       const itemsToCreate: Partial<PrescriptionItem>[] = [];
 
       for (const itemDto of dto.items) {
@@ -72,7 +76,6 @@ export class PrescriptionsService {
           );
         }
 
-        // Descontar stock
         medication.currentStock -= itemDto.quantity;
         await manager.save(Medication, medication);
 
@@ -86,7 +89,6 @@ export class PrescriptionsService {
         });
       }
 
-      // 3. Crear la receta
       const prescription = manager.create(Prescription, {
         consultation,
         doctor: consultation.doctor,
@@ -100,20 +102,23 @@ export class PrescriptionsService {
     });
   }
 
-  /**
-   * Listar todas las recetas activas
-   */
-  async findAll(): Promise<Prescription[]> {
+  async findAll(user?: AuthenticatedUser): Promise<Prescription[]> {
+    if (user?.role === Role.DOCTOR) {
+      return this.prescriptionRepository.find({
+        where: { doctor: { id: user.sub }, isActive: true },
+        order: { createdAt: 'DESC' },
+      });
+    }
+
+    this.ensureAdminOrInternal(user);
+
     return this.prescriptionRepository.find({
       where: { isActive: true },
       order: { createdAt: 'DESC' },
     });
   }
 
-  /**
-   * Buscar una receta por ID
-   */
-  async findOne(id: string): Promise<Prescription> {
+  async findOne(id: string, user?: AuthenticatedUser): Promise<Prescription> {
     const prescription = await this.prescriptionRepository.findOne({
       where: { id, isActive: true },
     });
@@ -122,13 +127,28 @@ export class PrescriptionsService {
       throw new NotFoundException(`Receta con id ${id} no encontrada`);
     }
 
+    this.ensureCanReadPrescription(prescription, user);
+
     return prescription;
   }
 
-  /**
-   * Recetas de un paciente
-   */
-  async findByPatient(patientId: string): Promise<Prescription[]> {
+  async findByPatient(
+    patientId: string,
+    user?: AuthenticatedUser,
+  ): Promise<Prescription[]> {
+    if (user?.role === Role.DOCTOR) {
+      return this.prescriptionRepository.find({
+        where: {
+          patient: { id: patientId },
+          doctor: { id: user.sub },
+          isActive: true,
+        },
+        order: { createdAt: 'DESC' },
+      });
+    }
+
+    this.ensureAdminOrInternal(user);
+
     return this.prescriptionRepository.find({
       where: {
         patient: { id: patientId },
@@ -138,10 +158,23 @@ export class PrescriptionsService {
     });
   }
 
-  /**
-   * Recetas de una consulta
-   */
-  async findByConsultation(consultationId: string): Promise<Prescription[]> {
+  async findByConsultation(
+    consultationId: string,
+    user?: AuthenticatedUser,
+  ): Promise<Prescription[]> {
+    if (user?.role === Role.DOCTOR) {
+      return this.prescriptionRepository.find({
+        where: {
+          consultation: { id: consultationId },
+          doctor: { id: user.sub },
+          isActive: true,
+        },
+        order: { createdAt: 'DESC' },
+      });
+    }
+
+    this.ensureAdminOrInternal(user);
+
     return this.prescriptionRepository.find({
       where: {
         consultation: { id: consultationId },
@@ -151,32 +184,25 @@ export class PrescriptionsService {
     });
   }
 
-  /**
-   * Actualizar notas de una receta
-   * (Los items no se editan por seguridad; se cancela y se crea otra si es necesario)
-   */
   async update(
     id: string,
     dto: UpdatePrescriptionDto,
+    user?: AuthenticatedUser,
   ): Promise<Prescription> {
-    const prescription = await this.findOne(id);
+    const prescription = await this.findOne(id, user);
 
     if (dto.notes !== undefined) {
       prescription.notes = dto.notes;
     }
 
-    // No permitimos cambiar consultationId ni items por este endpoint
-    // para evitar inconsistencias de inventario
-
     return this.prescriptionRepository.save(prescription);
   }
 
-  /**
-   * Soft delete de una receta
-   * Nota: no se devuelve el stock automáticamente (se puede mejorar después con Inventory)
-   */
-  async remove(id: string): Promise<{ message: string }> {
-    const prescription = await this.findOne(id);
+  async remove(
+    id: string,
+    user?: AuthenticatedUser,
+  ): Promise<{ message: string }> {
+    const prescription = await this.findOne(id, user);
 
     prescription.isActive = false;
     await this.prescriptionRepository.save(prescription);
@@ -184,9 +210,6 @@ export class PrescriptionsService {
     return { message: 'Receta eliminada correctamente' };
   }
 
-  /**
-   * Seed básico (se completará en el paso de seeds)
-   */
   async seedPrescriptions(): Promise<{ created: number; skipped: string }> {
     const existing = await this.prescriptionRepository.count({
       where: { isActive: true },
@@ -207,8 +230,7 @@ export class PrescriptionsService {
     if (consultations.length === 0) {
       return {
         created: 0,
-        skipped:
-          'No hay consultas. Ejecuta seed de consultations primero.',
+        skipped: 'No hay consultas. Ejecuta seed de consultations primero.',
       };
     }
 
@@ -220,18 +242,16 @@ export class PrescriptionsService {
     if (medications.length < 1) {
       return {
         created: 0,
-        skipped:
-          'No hay medicamentos. Ejecuta seedInventory() primero.',
+        skipped: 'No hay medicamentos. Ejecuta seedInventory() primero.',
       };
     }
 
     let created = 0;
 
-    // Receta 1
     if (consultations[0] && medications[0]) {
       await this.create({
         consultationId: consultations[0].id,
-        notes: 'Receta de prueba - control de síntomas generales',
+        notes: 'Receta de prueba - control de sintomas generales',
         items: [
           {
             medicationId: medications[0].id,
@@ -239,7 +259,7 @@ export class PrescriptionsService {
             dosage: '500mg',
             frequency: 'Cada 8 horas',
             durationDays: 5,
-            instructions: 'Tomar después de las comidas',
+            instructions: 'Tomar despues de las comidas',
           },
           ...(medications[1]
             ? [
@@ -258,7 +278,6 @@ export class PrescriptionsService {
       created++;
     }
 
-    // Receta 2 (si hay segunda consulta y más medicamentos)
     if (consultations[1] && medications[2]) {
       await this.create({
         consultationId: consultations[1].id,
@@ -267,7 +286,7 @@ export class PrescriptionsService {
           {
             medicationId: medications[2].id,
             quantity: 14,
-            dosage: 'según presentación',
+            dosage: 'segun presentacion',
             frequency: 'Cada 24 horas',
             durationDays: 7,
             instructions: 'Tomar en ayunas',
@@ -276,7 +295,6 @@ export class PrescriptionsService {
       });
       created++;
     } else if (consultations[0] && medications[2] && created === 1) {
-      // Fallback: segunda receta sobre la misma consulta si solo hay 1 consulta
       await this.create({
         consultationId: consultations[0].id,
         notes: 'Receta adicional de prueba',
@@ -284,7 +302,7 @@ export class PrescriptionsService {
           {
             medicationId: medications[2].id,
             quantity: 7,
-            dosage: 'según presentación',
+            dosage: 'segun presentacion',
             frequency: 'Cada 24 horas',
             durationDays: 7,
             instructions: 'Completar el tratamiento',
@@ -298,5 +316,28 @@ export class PrescriptionsService {
       created,
       skipped: created > 0 ? 'OK' : 'No se pudo crear ninguna receta',
     };
+  }
+
+  private ensureCanReadPrescription(
+    prescription: Prescription,
+    user?: AuthenticatedUser,
+  ): void {
+    if (!user || user.role === Role.ADMIN) {
+      return;
+    }
+
+    if (user.role === Role.DOCTOR && prescription.doctor.id === user.sub) {
+      return;
+    }
+
+    throw new ForbiddenException('No tiene acceso a esta receta');
+  }
+
+  private ensureAdminOrInternal(user?: AuthenticatedUser): void {
+    if (!user || user.role === Role.ADMIN) {
+      return;
+    }
+
+    throw new ForbiddenException('No tiene acceso a recetas clinicas');
   }
 }

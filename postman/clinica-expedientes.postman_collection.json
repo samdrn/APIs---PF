@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Clinica Expedientes API - Full QA",
-    "description": "Coleccion completa para probar el flujo end-to-end: seed, auth, usuarios, pacientes, citas, consultas, inventario, recetas y facturacion.",
+    "description": "Coleccion completa para probar el flujo end-to-end por rol: seed, auth, usuarios, pacientes, citas, consultas, inventario, recetas, facturacion y expediente clinico con permisos.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -21,9 +21,18 @@
         "type": "text/javascript",
         "exec": [
           "const now = Date.now();",
-          "pm.collectionVariables.set('futureAppointmentAt', new Date(now + 14 * 24 * 60 * 60 * 1000).toISOString());",
-          "pm.collectionVariables.set('futureAppointmentAt2', new Date(now + 15 * 24 * 60 * 60 * 1000).toISOString());",
-          "pm.collectionVariables.set('futureSuggestedNext', new Date(now + 45 * 24 * 60 * 60 * 1000).toISOString());",
+          "function nextClinicalSlot(offsetDays, hourUtc = 15) {",
+          "  const date = new Date();",
+          "  date.setUTCDate(date.getUTCDate() + offsetDays);",
+          "  date.setUTCHours(hourUtc, 0, 0, 0);",
+          "  while (date.getUTCDay() === 0 || date.getUTCDay() === 6) {",
+          "    date.setUTCDate(date.getUTCDate() + 1);",
+          "  }",
+          "  return date.toISOString();",
+          "}",
+          "pm.collectionVariables.set('futureAppointmentAt', nextClinicalSlot(14, 15));",
+          "pm.collectionVariables.set('futureAppointmentAt2', nextClinicalSlot(15, 16));",
+          "pm.collectionVariables.set('futureSuggestedNext', nextClinicalSlot(45, 15));",
           "pm.collectionVariables.set('uniqueUserEmail', `qa.user.${now}@clinica.test`);",
           "pm.collectionVariables.set('uniquePatientEmail', `qa.patient.${now}@clinica.test`);",
           "pm.collectionVariables.set('uniqueAdminEmail', `qa.admin.${now}@clinica.test`);",
@@ -114,6 +123,46 @@
     {
       "key": "createdReceptionistId",
       "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "doctorToken",
+      "value": ""
+    },
+    {
+      "key": "receptionistToken",
+      "value": ""
+    },
+    {
+      "key": "nurseToken",
+      "value": ""
+    },
+    {
+      "key": "doctorEmail",
+      "value": "doctor@clinica.com"
+    },
+    {
+      "key": "doctorPassword",
+      "value": "Doctor123*"
+    },
+    {
+      "key": "receptionistEmail",
+      "value": "recepcion@clinica.com"
+    },
+    {
+      "key": "receptionistPassword",
+      "value": "Recepcion123*"
+    },
+    {
+      "key": "nurseEmail",
+      "value": "enfermeria@clinica.com"
+    },
+    {
+      "key": "nursePassword",
+      "value": "Enfermeria123*"
     }
   ],
   "item": [
@@ -726,7 +775,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"diagnostic\": \"AA10\",\n  \"comments\": \"Consulta generada desde Postman\",\n  \"suggestedNext\": \"{{futureSuggestedNext}}\",\n  \"patientId\": \"{{patientId}}\",\n  \"doctorId\": \"{{doctorId}}\",\n  \"appointmentId\": \"{{appointmentId}}\"\n}"
+              "raw": "{\n  \"diagnostic\": \"A00.0\",\n  \"comments\": \"Consulta generada desde Postman\",\n  \"suggestedNext\": \"{{futureSuggestedNext}}\",\n  \"patientId\": \"{{patientId}}\",\n  \"doctorId\": \"{{doctorId}}\",\n  \"appointmentId\": \"{{appointmentId}}\"\n}"
             },
             "url": "{{baseUrl}}/consultations"
           },
@@ -1075,6 +1124,854 @@
             "method": "DELETE",
             "url": "{{baseUrl}}/patients/{{patientId}}"
           }
+        }
+      ]
+    },
+    {
+      "name": "10 Flujos por rol",
+      "item": [
+        {
+          "name": "Administrador",
+          "item": [
+            {
+              "name": "Seed inicial",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-seed-secret",
+                    "value": "{{seedSecret}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/seed",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "seed"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"seed ejecutado\", () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login admin",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"login correcto\", () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('adminToken', pm.response.json().accessToken);",
+                      "if ('adminToken' === 'adminToken') { pm.collectionVariables.set('token', pm.response.json().accessToken); }"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Listar admins",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/admins",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "admins"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"admins visibles\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Listar pacientes y guardar patientId",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/patients",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "patients"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"pacientes visibles\", () => pm.response.to.have.status(200));",
+                      "const patients = pm.response.json();",
+                      "if (patients[0]) pm.collectionVariables.set(\"patientId\", patients[0].id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Ver expediente clinico consolidado",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/patients/{{patientId}}/clinical-record",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "patients",
+                    "{{patientId}}",
+                    "clinical-record"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"expediente visible\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Doctor",
+          "item": [
+            {
+              "name": "Login doctor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{doctorEmail}}\",\n  \"password\": \"{{doctorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"login correcto\", () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('doctorToken', pm.response.json().accessToken);",
+                      "if ('doctorToken' === 'adminToken') { pm.collectionVariables.set('token', pm.response.json().accessToken); }"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Ver mis citas y guardar ids",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/appointments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "appointments"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{doctorToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"citas visibles\", () => pm.response.to.have.status(200));",
+                      "const appointments = pm.response.json();",
+                      "const selected = appointments.find((item) => item.status === \"CONFIRMED\") || appointments[0];",
+                      "if (selected) {",
+                      "  pm.collectionVariables.set(\"appointmentId\", selected.id);",
+                      "  pm.collectionVariables.set(\"doctorId\", selected.doctor.id);",
+                      "  pm.collectionVariables.set(\"patientId\", selected.patient.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Ver mis pacientes",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/patients",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "patients"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{doctorToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"pacientes filtrados por doctor\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Validar rechazo CIE-10 invalido",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/consultations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "consultations"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{doctorToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"diagnostic\": \"AA00\",\n  \"comments\": \"Prueba negativa de CIE-10\",\n  \"suggestedNext\": \"{{futureSuggestedNext}}\",\n  \"patientId\": \"{{patientId}}\",\n  \"doctorId\": \"{{doctorId}}\",\n  \"appointmentId\": \"{{appointmentId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"CIE-10 invalido rechazado\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Ver expediente de paciente asignado",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/patients/{{patientId}}/clinical-record",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "patients",
+                    "{{patientId}}",
+                    "clinical-record"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{doctorToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"doctor ve expediente asignado\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Recepcion",
+          "item": [
+            {
+              "name": "Login recepcion",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{receptionistEmail}}\",\n  \"password\": \"{{receptionistPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"login correcto\", () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('receptionistToken', pm.response.json().accessToken);",
+                      "if ('receptionistToken' === 'adminToken') { pm.collectionVariables.set('token', pm.response.json().accessToken); }"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Crear paciente",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/patients",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "patients"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{receptionistToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Paciente Flujo Recepcion\",\n  \"birthDate\": \"1992-04-15\",\n  \"email\": \"{{uniquePatientEmail}}\",\n  \"phone\": \"+503 7000-1111\",\n  \"address\": \"San Salvador\",\n  \"chronicDiseases\": \"Ninguna\",\n  \"allergies\": \"Ninguna\",\n  \"bloodType\": \"O+\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"paciente creado\", () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set(\"patientId\", pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Listar agenda",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/appointments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "appointments"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{receptionistToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"agenda visible\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Expediente clinico prohibido",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/patients/{{patientId}}/clinical-record",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "patients",
+                    "{{patientId}}",
+                    "clinical-record"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{receptionistToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"recepcion no ve expediente\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Enfermeria",
+          "item": [
+            {
+              "name": "Login enfermeria",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{nurseEmail}}\",\n  \"password\": \"{{nursePassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"login correcto\", () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('nurseToken', pm.response.json().accessToken);",
+                      "if ('nurseToken' === 'adminToken') { pm.collectionVariables.set('token', pm.response.json().accessToken); }"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Listar citas",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/appointments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "appointments"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{nurseToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"citas visibles\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Listar medicamentos y guardar medicationId",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/inventory/medications",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "inventory",
+                    "medications"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{nurseToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"inventario visible\", () => pm.response.to.have.status(200));",
+                      "const meds = pm.response.json();",
+                      "if (meds[0]) pm.collectionVariables.set(\"medicationId\", meds[0].id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Registrar movimiento de inventario",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/inventory/movements",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "inventory",
+                    "movements"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{nurseToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"medicationId\": \"{{medicationId}}\",\n  \"type\": \"IN\",\n  \"quantity\": 1,\n  \"reason\": \"Ajuste de prueba desde flujo enfermeria\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"movimiento registrado\", () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Recetas clinicas prohibidas",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/prescriptions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "prescriptions"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{nurseToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"enfermeria no ve recetas\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
         }
       ]
     }

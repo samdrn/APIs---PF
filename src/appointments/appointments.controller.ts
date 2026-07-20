@@ -6,6 +6,7 @@ import {
   Patch,
   Post,
   Put,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
@@ -40,7 +41,10 @@ export class AppointmentsController {
   @ApiResponse({ status: 201, description: 'Cita agendada' })
   @ApiResponse({ status: 400, description: 'Datos inválidos' })
   @ApiResponse({ status: 404, description: 'Médico o paciente no encontrado' })
-  @ApiResponse({ status: 409, description: 'El médico no está disponible en ese horario' })
+  @ApiResponse({
+    status: 409,
+    description: 'El médico no está disponible en ese horario',
+  })
   create(@Body() dto: CreateAppointmentDto): Promise<Appointment> {
     return this.appointmentsService.create(dto);
   }
@@ -49,8 +53,8 @@ export class AppointmentsController {
   @Roles(Role.ADMIN, Role.RECEPTIONIST, Role.DOCTOR, Role.NURSE)
   @ApiOperation({ summary: 'Obtener el calendario de citas' })
   @ApiResponse({ status: 200, description: 'Lista de citas' })
-  findAll(): Promise<Appointment[]> {
-    return this.appointmentsService.findAll();
+  findAll(@Req() req): Promise<Appointment[]> {
+    return this.appointmentsService.findAll(req.user);
   }
 
   @Get(':id')
@@ -58,9 +62,10 @@ export class AppointmentsController {
   @ApiOperation({ summary: 'Obtener una cita por su id' })
   @ApiParam({ name: 'id', description: 'Id de la cita' })
   @ApiResponse({ status: 200, description: 'Cita encontrada' })
+  @ApiResponse({ status: 403, description: 'Sin permiso para leer esta cita' })
   @ApiResponse({ status: 404, description: 'Cita no encontrada' })
-  findById(@Param('id') id: string): Promise<Appointment> {
-    return this.appointmentsService.findById(id);
+  findById(@Param('id') id: string, @Req() req): Promise<Appointment> {
+    return this.appointmentsService.findById(id, req.user);
   }
 
   @Put(':id')
@@ -69,7 +74,10 @@ export class AppointmentsController {
   @ApiParam({ name: 'id', description: 'Id de la cita' })
   @ApiResponse({ status: 200, description: 'Cita actualizada' })
   @ApiResponse({ status: 400, description: 'La cita no se puede modificar' })
-  @ApiResponse({ status: 409, description: 'El médico no está disponible en ese horario' })
+  @ApiResponse({
+    status: 409,
+    description: 'El médico no está disponible en ese horario',
+  })
   update(
     @Param('id') id: string,
     @Body() dto: UpdateAppointmentDto,
@@ -83,8 +91,12 @@ export class AppointmentsController {
   @ApiParam({ name: 'id', description: 'Id de la cita' })
   @ApiResponse({ status: 200, description: 'Cita confirmada' })
   @ApiResponse({ status: 400, description: 'La cita no se puede confirmar' })
-  confirm(@Param('id') id: string): Promise<Appointment> {
-    return this.appointmentsService.confirm(id);
+  @ApiResponse({
+    status: 403,
+    description: 'Sin permiso para confirmar esta cita',
+  })
+  confirm(@Param('id') id: string, @Req() req): Promise<Appointment> {
+    return this.appointmentsService.confirm(id, req.user);
   }
 
   @Patch(':id/cancel')
@@ -93,8 +105,12 @@ export class AppointmentsController {
   @ApiParam({ name: 'id', description: 'Id de la cita' })
   @ApiResponse({ status: 200, description: 'Cita cancelada' })
   @ApiResponse({ status: 400, description: 'La cita no se puede cancelar' })
-  cancel(@Param('id') id: string): Promise<Appointment> {
-    return this.appointmentsService.cancel(id);
+  @ApiResponse({
+    status: 403,
+    description: 'Sin permiso para cancelar esta cita',
+  })
+  cancel(@Param('id') id: string, @Req() req): Promise<Appointment> {
+    return this.appointmentsService.cancel(id, req.user);
   }
 
   @Patch(':id/complete')
@@ -103,7 +119,11 @@ export class AppointmentsController {
   @ApiParam({ name: 'id', description: 'Id de la cita' })
   @ApiResponse({ status: 200, description: 'Cita completada' })
   @ApiResponse({ status: 400, description: 'La cita no se puede completar' })
-  complete(@Param('id') id: string): Promise<Appointment> {
-    return this.appointmentsService.complete(id);
+  @ApiResponse({
+    status: 403,
+    description: 'Sin permiso para completar esta cita',
+  })
+  complete(@Param('id') id: string, @Req() req): Promise<Appointment> {
+    return this.appointmentsService.complete(id, req.user);
   }
 }

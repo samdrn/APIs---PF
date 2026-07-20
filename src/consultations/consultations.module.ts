@@ -8,9 +8,11 @@ import { Consultation } from './entities/consultations.entity';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Appointment, User, Patient, Consultation])],
+  imports: [
+    TypeOrmModule.forFeature([Appointment, User, Patient, Consultation]),
+  ],
   controllers: [ConsultationsController],
   providers: [ConsultationsService],
-  exports: [ConsultationsService]
+  exports: [ConsultationsService],
 })
 export class ConsultationsModule {}

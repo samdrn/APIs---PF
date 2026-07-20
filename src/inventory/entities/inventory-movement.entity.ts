@@ -25,19 +25,31 @@ export class InventoryMovement {
   @Column({ type: 'enum', enum: MovementType })
   type: MovementType;
 
-  @ApiProperty({ example: 50, description: 'Cantidad movida (siempre positiva)' })
+  @ApiProperty({
+    example: 50,
+    description: 'Cantidad movida (siempre positiva)',
+  })
   @Column({ type: 'int' })
   quantity: number;
 
-  @ApiProperty({ example: 120, description: 'Stock resultante después del movimiento' })
+  @ApiProperty({
+    example: 120,
+    description: 'Stock resultante después del movimiento',
+  })
   @Column({ type: 'int' })
   stockAfter: number;
 
-  @ApiProperty({ example: 'Compra de laboratorio', description: 'Motivo o referencia' })
+  @ApiProperty({
+    example: 'Compra de laboratorio',
+    description: 'Motivo o referencia',
+  })
   @Column({ type: 'text', nullable: true })
   reason: string;
 
-  @ApiProperty({ example: 'uuid-referencia', description: 'Ej: id de la receta que generó la salida' })
+  @ApiProperty({
+    example: 'uuid-referencia',
+    description: 'Ej: id de la receta que generó la salida',
+  })
   @Column({ type: 'uuid', nullable: true })
   referenceId: string;
 
