@@ -14,8 +14,12 @@
 
 3. Importa `clinica-expedientes.postman_collection.json` en Postman.
 
-4. Ejecuta la coleccion completa en orden con Collection Runner, o entra a
-   `10 Flujos por rol` para probar cada perfil por separado.
+4. Ejecuta primero la carpeta `00 Flujos completos por rol` con Collection
+   Runner. Esa carpeta contiene autenticacion, casos permitidos y casos
+   prohibidos por permisos para administrador, doctor, recepcion y enfermeria.
+
+5. Usa `90 Referencia tecnica por modulos` solo para pruebas CRUD puntuales por
+   modulo.
 
 La coleccion usa estas variables por defecto:
 
@@ -31,7 +35,11 @@ La coleccion usa estas variables por defecto:
 - `nursePassword`: `Enfermeria123*`
 
 El primer request ejecuta `POST /seed` con el header `x-seed-secret`.
-Despues, cada login guarda su token (`adminToken`, `doctorToken`,
-`receptionistToken`, `nurseToken`) y los requests siguientes capturan los IDs
-necesarios para probar pacientes, citas, consultas, expediente clinico,
-inventario, recetas y facturacion con permisos por rol.
+Despues, cada flujo guarda su token (`adminToken`, `doctorToken`,
+`receptionistToken`, `nurseToken`) y captura los IDs necesarios para probar:
+
+- Administrador: seed, usuarios, paciente, cita y expediente consolidado.
+- Doctor: citas/pacientes propios, validacion CIE-10, consulta, receta y
+  bloqueo de administracion de usuarios.
+- Recepcion: paciente, agenda, facturacion y bloqueo de expediente/recetas.
+- Enfermeria: citas, inventario y bloqueo de pacientes/recetas/expediente.

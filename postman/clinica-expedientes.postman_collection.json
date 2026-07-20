@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "Clinica Expedientes API - Full QA",
-    "description": "Coleccion completa para probar el flujo end-to-end por rol: seed, auth, usuarios, pacientes, citas, consultas, inventario, recetas, facturacion y expediente clinico con permisos.",
+    "name": "Clinica Expedientes API - Flujos por rol",
+    "description": "Coleccion organizada primero por flujos reales de rol: autenticacion, casos permitidos y casos prohibidos por permisos. Las carpetas por modulo quedan como referencia tecnica.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -21,7 +21,8 @@
         "type": "text/javascript",
         "exec": [
           "const now = Date.now();",
-          "function nextClinicalSlot(offsetDays, hourUtc = 15) {",
+          "function nextClinicalSlot(offsetBase, hourUtc = 15) {",
+          "  const offsetDays = offsetBase + (now % 997);",
           "  const date = new Date();",
           "  date.setUTCDate(date.getUTCDate() + offsetDays);",
           "  date.setUTCHours(hourUtc, 0, 0, 0);",
@@ -30,11 +31,12 @@
           "  }",
           "  return date.toISOString();",
           "}",
-          "pm.collectionVariables.set('futureAppointmentAt', nextClinicalSlot(14, 15));",
-          "pm.collectionVariables.set('futureAppointmentAt2', nextClinicalSlot(15, 16));",
-          "pm.collectionVariables.set('futureSuggestedNext', nextClinicalSlot(45, 15));",
+          "pm.collectionVariables.set('futureAppointmentAt', nextClinicalSlot(30, 15));",
+          "pm.collectionVariables.set('futureAppointmentAt2', nextClinicalSlot(60, 16));",
+          "pm.collectionVariables.set('futureSuggestedNext', nextClinicalSlot(120, 15));",
           "pm.collectionVariables.set('uniqueUserEmail', `qa.user.${now}@clinica.test`);",
           "pm.collectionVariables.set('uniquePatientEmail', `qa.patient.${now}@clinica.test`);",
+          "pm.collectionVariables.set('uniqueReceptionPatientEmail', `qa.reception.patient.${now}@clinica.test`);",
           "pm.collectionVariables.set('uniqueAdminEmail', `qa.admin.${now}@clinica.test`);",
           "pm.collectionVariables.set('uniqueDoctorEmail', `qa.doctor.${now}@clinica.test`);",
           "pm.collectionVariables.set('uniqueNurseEmail', `qa.nurse.${now}@clinica.test`);",
@@ -163,978 +165,27 @@
     {
       "key": "nursePassword",
       "value": "Enfermeria123*"
+    },
+    {
+      "key": "receptionistPatientId",
+      "value": ""
+    },
+    {
+      "key": "receptionistAppointmentId",
+      "value": ""
     }
   ],
   "item": [
     {
-      "name": "00 Setup",
+      "name": "00 Flujos completos por rol",
+      "description": "Ejecuta esta carpeta con Collection Runner. Cada rol inicia sesion, ejecuta casos de uso permitidos y valida accesos prohibidos.",
       "item": [
         {
-          "name": "Seed inicial",
-          "auth": {
-            "type": "noauth"
-          },
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "x-seed-secret",
-                "value": "{{seedSecret}}"
-              }
-            ],
-            "url": "{{baseUrl}}/seed",
-            "description": "Crea usuarios base, pacientes, citas, consultas, inventario y recetas. En desarrollo usa dev-seed-secret si SEED_SECRET no esta configurado."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Seed ejecutado', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
-                ]
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "01 Auth",
-      "item": [
-        {
-          "name": "Login admin",
-          "auth": {
-            "type": "noauth"
-          },
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
-            },
-            "url": "{{baseUrl}}/auth/login"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Login correcto', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
-                  "const body = pm.response.json();",
-                  "pm.expect(body.accessToken).to.be.a('string');",
-                  "pm.collectionVariables.set('token', body.accessToken);"
-                ]
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "02 Users",
-      "item": [
-        {
-          "name": "Listar usuarios recopilatorio",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/users"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Usuarios listados', () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Crear administrador QA",
-          "request": {
-            "method": "POST",
-            "url": "{{baseUrl}}/users/admins",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Administrador QA\",\n  \"email\": \"{{uniqueAdminEmail}}\",\n  \"password\": \"QaAdmin123*\",\n  \"isActive\": true\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('administrador creado', () => pm.expect(pm.response.code).to.eql(201));",
-                  "pm.collectionVariables.set('createdAdminId', pm.response.json().id);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Listar administradors",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/users/admins"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('administradors listados', () => pm.response.to.have.status(200));",
-                  "const admins = pm.response.json();",
-                  "const seedAdmin = admins.find(u => u.email === 'admin@clinica.com') || admins[0];",
-                  "if (seedAdmin) pm.collectionVariables.set('adminId', seedAdmin.id);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Obtener administrador QA",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/users/admins/{{createdAdminId}}"
-          }
-        },
-        {
-          "name": "Actualizar administrador QA",
-          "request": {
-            "method": "PATCH",
-            "url": "{{baseUrl}}/users/admins/{{createdAdminId}}",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Administrador QA Actualizado\",\n  \"isActive\": true\n}"
-            }
-          }
-        },
-        {
-          "name": "Eliminar administrador QA",
-          "request": {
-            "method": "DELETE",
-            "url": "{{baseUrl}}/users/admins/{{createdAdminId}}"
-          }
-        },
-        {
-          "name": "Crear doctor QA",
-          "request": {
-            "method": "POST",
-            "url": "{{baseUrl}}/users/doctors",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Doctor QA\",\n  \"email\": \"{{uniqueDoctorEmail}}\",\n  \"password\": \"QaDoctor123*\",\n  \"isActive\": true\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('doctor creado', () => pm.expect(pm.response.code).to.eql(201));",
-                  "pm.collectionVariables.set('createdDoctorId', pm.response.json().id);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Listar doctors",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/users/doctors"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('doctors listados', () => pm.response.to.have.status(200));",
-                  "const doctors = pm.response.json();",
-                  "const seedDoctor = doctors.find(u => u.email === 'doctor@clinica.com') || doctors[0];",
-                  "if (seedDoctor) pm.collectionVariables.set('doctorId', seedDoctor.id);",
-                  "pm.expect(pm.collectionVariables.get('doctorId')).to.not.be.empty;"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Obtener doctor QA",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/users/doctors/{{createdDoctorId}}"
-          }
-        },
-        {
-          "name": "Actualizar doctor QA",
-          "request": {
-            "method": "PATCH",
-            "url": "{{baseUrl}}/users/doctors/{{createdDoctorId}}",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Doctor QA Actualizado\",\n  \"isActive\": true\n}"
-            }
-          }
-        },
-        {
-          "name": "Eliminar doctor QA",
-          "request": {
-            "method": "DELETE",
-            "url": "{{baseUrl}}/users/doctors/{{createdDoctorId}}"
-          }
-        },
-        {
-          "name": "Crear enfermero QA",
-          "request": {
-            "method": "POST",
-            "url": "{{baseUrl}}/users/nurses",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Enfermero QA\",\n  \"email\": \"{{uniqueNurseEmail}}\",\n  \"password\": \"QaNurse123*\",\n  \"isActive\": true\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('enfermero creado', () => pm.expect(pm.response.code).to.eql(201));",
-                  "pm.collectionVariables.set('createdNurseId', pm.response.json().id);",
-                  "pm.collectionVariables.set('createdUserId', pm.response.json().id);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Listar enfermeros",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/users/nurses"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('enfermeros listados', () => pm.response.to.have.status(200));",
-                  "const nurses = pm.response.json();",
-                  "const seedNurse = nurses.find(u => u.email === 'enfermeria@clinica.com') || nurses[0];",
-                  "if (seedNurse) pm.collectionVariables.set('nurseId', seedNurse.id);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Obtener enfermero QA",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/users/nurses/{{createdNurseId}}"
-          }
-        },
-        {
-          "name": "Actualizar enfermero QA",
-          "request": {
-            "method": "PATCH",
-            "url": "{{baseUrl}}/users/nurses/{{createdNurseId}}",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Enfermero QA Actualizado\",\n  \"isActive\": true\n}"
-            }
-          }
-        },
-        {
-          "name": "Eliminar enfermero QA",
-          "request": {
-            "method": "DELETE",
-            "url": "{{baseUrl}}/users/nurses/{{createdNurseId}}"
-          }
-        },
-        {
-          "name": "Crear recepcionista QA",
-          "request": {
-            "method": "POST",
-            "url": "{{baseUrl}}/users/receptionists",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Recepcionista QA\",\n  \"email\": \"{{uniqueReceptionistEmail}}\",\n  \"password\": \"QaReception123*\",\n  \"isActive\": true\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('recepcionista creado', () => pm.expect(pm.response.code).to.eql(201));",
-                  "pm.collectionVariables.set('createdReceptionistId', pm.response.json().id);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Listar recepcionistas",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/users/receptionists"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('recepcionistas listados', () => pm.response.to.have.status(200));",
-                  "const receptionists = pm.response.json();",
-                  "const seedReceptionist = receptionists.find(u => u.email === 'recepcion@clinica.com') || receptionists[0];",
-                  "if (seedReceptionist) pm.collectionVariables.set('receptionistId', seedReceptionist.id);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Obtener recepcionista QA",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/users/receptionists/{{createdReceptionistId}}"
-          }
-        },
-        {
-          "name": "Actualizar recepcionista QA",
-          "request": {
-            "method": "PATCH",
-            "url": "{{baseUrl}}/users/receptionists/{{createdReceptionistId}}",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Recepcionista QA Actualizado\",\n  \"isActive\": true\n}"
-            }
-          }
-        },
-        {
-          "name": "Eliminar recepcionista QA",
-          "request": {
-            "method": "DELETE",
-            "url": "{{baseUrl}}/users/receptionists/{{createdReceptionistId}}"
-          }
-        }
-      ]
-    },
-    {
-      "name": "03 Patients",
-      "item": [
-        {
-          "name": "Crear paciente QA",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Paciente QA\",\n  \"birthDate\": \"1992-05-10\",\n  \"email\": \"{{uniquePatientEmail}}\",\n  \"phone\": \"+503 7000-1234\",\n  \"address\": \"San Salvador\",\n  \"chronicDiseases\": \"Ninguna\",\n  \"allergies\": \"Ninguna\",\n  \"bloodType\": \"O+\"\n}"
-            },
-            "url": "{{baseUrl}}/patients"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Paciente creado', () => pm.expect(pm.response.code).to.eql(201));",
-                  "pm.collectionVariables.set('patientId', pm.response.json().id);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Listar pacientes",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/patients"
-          }
-        },
-        {
-          "name": "Obtener paciente",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/patients/{{patientId}}"
-          }
-        },
-        {
-          "name": "Actualizar paciente",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"phone\": \"+503 7000-9999\",\n  \"address\": \"San Salvador, actualizado\"\n}"
-            },
-            "url": "{{baseUrl}}/patients/{{patientId}}"
-          }
-        }
-      ]
-    },
-    {
-      "name": "04 Appointments",
-      "item": [
-        {
-          "name": "Crear cita QA",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"description\": \"Consulta QA\",\n  \"scheduledAt\": \"{{futureAppointmentAt}}\",\n  \"doctorId\": \"{{doctorId}}\",\n  \"patientId\": \"{{patientId}}\"\n}"
-            },
-            "url": "{{baseUrl}}/appointments"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Cita creada', () => pm.expect(pm.response.code).to.eql(201));",
-                  "pm.collectionVariables.set('appointmentId', pm.response.json().id);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Listar citas",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/appointments"
-          }
-        },
-        {
-          "name": "Obtener cita",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/appointments/{{appointmentId}}"
-          }
-        },
-        {
-          "name": "Actualizar cita",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"description\": \"Consulta QA actualizada\"\n}"
-            },
-            "url": "{{baseUrl}}/appointments/{{appointmentId}}"
-          }
-        },
-        {
-          "name": "Confirmar cita",
-          "request": {
-            "method": "PATCH",
-            "url": "{{baseUrl}}/appointments/{{appointmentId}}/confirm"
-          }
-        },
-        {
-          "name": "Crear cita para cancelar",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"description\": \"Cita QA para cancelar\",\n  \"scheduledAt\": \"{{futureAppointmentAt2}}\",\n  \"doctorId\": \"{{doctorId}}\",\n  \"patientId\": \"{{patientId}}\"\n}"
-            },
-            "url": "{{baseUrl}}/appointments"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Cita para cancelar creada', () => pm.expect(pm.response.code).to.eql(201));",
-                  "pm.collectionVariables.set('appointmentToCancelId', pm.response.json().id);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Cancelar cita",
-          "request": {
-            "method": "PATCH",
-            "url": "{{baseUrl}}/appointments/{{appointmentToCancelId}}/cancel"
-          }
-        }
-      ]
-    },
-    {
-      "name": "05 Consultations",
-      "item": [
-        {
-          "name": "Crear consulta QA",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"diagnostic\": \"A00.0\",\n  \"comments\": \"Consulta generada desde Postman\",\n  \"suggestedNext\": \"{{futureSuggestedNext}}\",\n  \"patientId\": \"{{patientId}}\",\n  \"doctorId\": \"{{doctorId}}\",\n  \"appointmentId\": \"{{appointmentId}}\"\n}"
-            },
-            "url": "{{baseUrl}}/consultations"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Consulta creada', () => pm.expect(pm.response.code).to.eql(201));",
-                  "pm.collectionVariables.set('consultationId', pm.response.json().id);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Listar consultas",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/consultations"
-          }
-        },
-        {
-          "name": "Obtener consulta",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/consultations/{{consultationId}}"
-          }
-        },
-        {
-          "name": "Historial por paciente",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/consultations/patient/{{patientId}}"
-          }
-        }
-      ]
-    },
-    {
-      "name": "06 Inventory",
-      "item": [
-        {
-          "name": "Crear medicamento QA",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Medicamento QA\",\n  \"activeIngredient\": \"Ingrediente QA\",\n  \"description\": \"Creado desde Postman\",\n  \"unit\": \"tabletas\",\n  \"currentStock\": 100,\n  \"minStock\": 10,\n  \"isActive\": true\n}"
-            },
-            "url": "{{baseUrl}}/inventory/medications"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Medicamento creado', () => pm.expect(pm.response.code).to.eql(201));",
-                  "pm.collectionVariables.set('medicationId', pm.response.json().id);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Listar medicamentos",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/inventory/medications"
-          }
-        },
-        {
-          "name": "Medicamentos bajo stock",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/inventory/medications/low-stock"
-          }
-        },
-        {
-          "name": "Obtener medicamento",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/inventory/medications/{{medicationId}}"
-          }
-        },
-        {
-          "name": "Actualizar medicamento",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"description\": \"Actualizado desde Postman\",\n  \"minStock\": 15\n}"
-            },
-            "url": "{{baseUrl}}/inventory/medications/{{medicationId}}"
-          }
-        },
-        {
-          "name": "Ajustar stock",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"newStock\": 120,\n  \"reason\": \"Ajuste QA\"\n}"
-            },
-            "url": "{{baseUrl}}/inventory/medications/{{medicationId}}/adjust-stock"
-          }
-        },
-        {
-          "name": "Registrar movimiento IN",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"medicationId\": \"{{medicationId}}\",\n  \"type\": \"IN\",\n  \"quantity\": 5,\n  \"reason\": \"Entrada QA\"\n}"
-            },
-            "url": "{{baseUrl}}/inventory/movements"
-          }
-        },
-        {
-          "name": "Listar movimientos",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/inventory/movements"
-          }
-        },
-        {
-          "name": "Movimientos por medicamento",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/inventory/movements/medication/{{medicationId}}"
-          }
-        }
-      ]
-    },
-    {
-      "name": "07 Prescriptions",
-      "item": [
-        {
-          "name": "Crear receta QA",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"consultationId\": \"{{consultationId}}\",\n  \"notes\": \"Receta desde Postman\",\n  \"items\": [\n    {\n      \"medicationId\": \"{{medicationId}}\",\n      \"quantity\": 2,\n      \"dosage\": \"500mg\",\n      \"frequency\": \"Cada 8 horas\",\n      \"durationDays\": 3,\n      \"instructions\": \"Tomar despues de comer\"\n    }\n  ]\n}"
-            },
-            "url": "{{baseUrl}}/prescriptions"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Receta creada', () => pm.expect(pm.response.code).to.eql(201));",
-                  "pm.collectionVariables.set('prescriptionId', pm.response.json().id);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Listar recetas",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/prescriptions"
-          }
-        },
-        {
-          "name": "Obtener receta",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/prescriptions/{{prescriptionId}}"
-          }
-        },
-        {
-          "name": "Recetas por paciente",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/prescriptions/patient/{{patientId}}"
-          }
-        },
-        {
-          "name": "Recetas por consulta",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/prescriptions/consultation/{{consultationId}}"
-          }
-        },
-        {
-          "name": "Actualizar receta",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"notes\": \"Notas de receta actualizadas desde Postman\"\n}"
-            },
-            "url": "{{baseUrl}}/prescriptions/{{prescriptionId}}"
-          }
-        }
-      ]
-    },
-    {
-      "name": "08 Billing",
-      "item": [
-        {
-          "name": "Crear factura QA",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"consultationId\": \"{{consultationId}}\",\n  \"amount\": 150,\n  \"paymentType\": \"CASH\",\n  \"notes\": \"Factura desde Postman\"\n}"
-            },
-            "url": "{{baseUrl}}/Billing"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Factura creada', () => pm.expect(pm.response.code).to.eql(201));",
-                  "pm.collectionVariables.set('billingId', pm.response.json().id);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Listar facturas",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/Billing"
-          }
-        },
-        {
-          "name": "Obtener factura",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/Billing/{{billingId}}"
-          }
-        },
-        {
-          "name": "Factura por consulta",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/Billing/consultation/{{consultationId}}"
-          }
-        },
-        {
-          "name": "Actualizar factura",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"paymentType\": \"CARD\"\n}"
-            },
-            "url": "{{baseUrl}}/Billing/{{billingId}}"
-          }
-        }
-      ]
-    },
-    {
-      "name": "09 Cleanup y estados finales",
-      "description": "Ejecuta estas solicitudes al final del flujo. Algunas cambian estados o desactivan registros.",
-      "item": [
-        {
-          "name": "Completar cita principal",
-          "request": {
-            "method": "PATCH",
-            "url": "{{baseUrl}}/appointments/{{appointmentId}}/complete"
-          }
-        },
-        {
-          "name": "Cancelar factura",
-          "request": {
-            "method": "DELETE",
-            "url": "{{baseUrl}}/Billing/{{billingId}}"
-          }
-        },
-        {
-          "name": "Eliminar receta",
-          "request": {
-            "method": "DELETE",
-            "url": "{{baseUrl}}/prescriptions/{{prescriptionId}}"
-          }
-        },
-        {
-          "name": "Desactivar medicamento",
-          "request": {
-            "method": "DELETE",
-            "url": "{{baseUrl}}/inventory/medications/{{medicationId}}"
-          }
-        },
-        {
-          "name": "Desactivar paciente",
-          "request": {
-            "method": "DELETE",
-            "url": "{{baseUrl}}/patients/{{patientId}}"
-          }
-        }
-      ]
-    },
-    {
-      "name": "10 Flujos por rol",
-      "item": [
-        {
-          "name": "Administrador",
+          "name": "01 Administrador - gobierno del sistema",
+          "description": "Inicializa datos, autentica admin, valida gestion de usuarios, crea paciente/cita base y consulta expediente consolidado.",
           "item": [
             {
-              "name": "Seed inicial",
+              "name": "01 Seed inicial protegido",
               "request": {
                 "method": "POST",
                 "header": [
@@ -1163,14 +214,14 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"seed ejecutado\", () => pm.response.to.have.status(201));"
+                      "pm.test('status 201', () => pm.response.to.have.status(201));"
                     ]
                   }
                 }
               ]
             },
             {
-              "name": "Login admin",
+              "name": "02 Login administrador",
               "request": {
                 "method": "POST",
                 "header": [
@@ -1189,9 +240,6 @@
                     "login"
                   ]
                 },
-                "auth": {
-                  "type": "noauth"
-                },
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
@@ -1200,6 +248,9 @@
                       "language": "json"
                     }
                   }
+                },
+                "auth": {
+                  "type": "noauth"
                 }
               },
               "response": [],
@@ -1209,16 +260,16 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"login correcto\", () => pm.response.to.have.status(201));",
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
                       "pm.collectionVariables.set('adminToken', pm.response.json().accessToken);",
-                      "if ('adminToken' === 'adminToken') { pm.collectionVariables.set('token', pm.response.json().accessToken); }"
+                      "pm.collectionVariables.set('token', pm.response.json().accessToken);"
                     ]
                   }
                 }
               ]
             },
             {
-              "name": "Listar admins",
+              "name": "03 Listar administradores permitido",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1250,24 +301,26 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"admins visibles\", () => pm.response.to.have.status(200));"
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "pm.test('incluye admin seed', () => pm.expect(pm.response.json().some((u) => u.email === 'admin@clinica.com')).to.equal(true));"
                     ]
                   }
                 }
               ]
             },
             {
-              "name": "Listar pacientes y guardar patientId",
+              "name": "04 Listar doctores y guardar doctorId",
               "request": {
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{baseUrl}}/patients",
+                  "raw": "{{baseUrl}}/users/doctors",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
-                    "patients"
+                    "users",
+                    "doctors"
                   ]
                 },
                 "auth": {
@@ -1288,16 +341,163 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"pacientes visibles\", () => pm.response.to.have.status(200));",
-                      "const patients = pm.response.json();",
-                      "if (patients[0]) pm.collectionVariables.set(\"patientId\", patients[0].id);"
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const doctor = pm.response.json().find((u) => u.email === 'doctor@clinica.com') || pm.response.json()[0];",
+                      "pm.expect(doctor, 'doctor disponible').to.exist;",
+                      "pm.collectionVariables.set('doctorId', doctor.id);"
                     ]
                   }
                 }
               ]
             },
             {
-              "name": "Ver expediente clinico consolidado",
+              "name": "05 Crear paciente base del flujo",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/patients",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "patients"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Paciente Flujo Admin\",\n  \"birthDate\": \"1990-01-15\",\n  \"email\": \"{{uniquePatientEmail}}\",\n  \"phone\": \"+503 7000-1111\",\n  \"address\": \"San Salvador\",\n  \"chronicDiseases\": \"Ninguna\",\n  \"allergies\": \"Ninguna\",\n  \"bloodType\": \"O+\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('patientId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "06 Crear cita base para doctor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/appointments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "appointments"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"description\": \"Cita base para flujo doctor\",\n  \"scheduledAt\": \"{{futureAppointmentAt}}\",\n  \"durationMinutes\": 30,\n  \"doctorId\": \"{{doctorId}}\",\n  \"patientId\": \"{{patientId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('appointmentId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "07 Confirmar cita base",
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/appointments/{{appointmentId}}/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "appointments",
+                    "{{appointmentId}}",
+                    "confirm"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "08 Ver expediente clinico consolidado permitido",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1330,7 +530,8 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"expediente visible\", () => pm.response.to.have.status(200));"
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "pm.test('incluye timeline', () => pm.expect(pm.response.json().timeline).to.be.an('array'));"
                     ]
                   }
                 }
@@ -1339,10 +540,11 @@
           ]
         },
         {
-          "name": "Doctor",
+          "name": "02 Doctor - atencion clinica contextual",
+          "description": "Autentica doctor, comprueba filtros por contexto, valida CIE-10, crea consulta y receta, y prueba una accion administrativa prohibida.",
           "item": [
             {
-              "name": "Login doctor",
+              "name": "01 Login doctor",
               "request": {
                 "method": "POST",
                 "header": [
@@ -1361,9 +563,6 @@
                     "login"
                   ]
                 },
-                "auth": {
-                  "type": "noauth"
-                },
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"email\": \"{{doctorEmail}}\",\n  \"password\": \"{{doctorPassword}}\"\n}",
@@ -1372,6 +571,9 @@
                       "language": "json"
                     }
                   }
+                },
+                "auth": {
+                  "type": "noauth"
                 }
               },
               "response": [],
@@ -1381,16 +583,15 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"login correcto\", () => pm.response.to.have.status(201));",
-                      "pm.collectionVariables.set('doctorToken', pm.response.json().accessToken);",
-                      "if ('doctorToken' === 'adminToken') { pm.collectionVariables.set('token', pm.response.json().accessToken); }"
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('doctorToken', pm.response.json().accessToken);"
                     ]
                   }
                 }
               ]
             },
             {
-              "name": "Ver mis citas y guardar ids",
+              "name": "02 Ver solo mis citas",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1421,21 +622,15 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"citas visibles\", () => pm.response.to.have.status(200));",
-                      "const appointments = pm.response.json();",
-                      "const selected = appointments.find((item) => item.status === \"CONFIRMED\") || appointments[0];",
-                      "if (selected) {",
-                      "  pm.collectionVariables.set(\"appointmentId\", selected.id);",
-                      "  pm.collectionVariables.set(\"doctorId\", selected.doctor.id);",
-                      "  pm.collectionVariables.set(\"patientId\", selected.patient.id);",
-                      "}"
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "pm.test('lista de citas', () => pm.expect(pm.response.json()).to.be.an('array'));"
                     ]
                   }
                 }
               ]
             },
             {
-              "name": "Ver mis pacientes",
+              "name": "03 Ver solo mis pacientes asignados",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1466,14 +661,14 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"pacientes filtrados por doctor\", () => pm.response.to.have.status(200));"
+                      "pm.test('status 200', () => pm.response.to.have.status(200));"
                     ]
                   }
                 }
               ]
             },
             {
-              "name": "Validar rechazo CIE-10 invalido",
+              "name": "04 Rechazar diagnostico CIE-10 invalido",
               "request": {
                 "method": "POST",
                 "header": [
@@ -1491,6 +686,15 @@
                     "consultations"
                   ]
                 },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"diagnostic\": \"AA00\",\n  \"comments\": \"Prueba negativa de CIE-10\",\n  \"suggestedNext\": \"{{futureSuggestedNext}}\",\n  \"patientId\": \"{{patientId}}\",\n  \"doctorId\": \"{{doctorId}}\",\n  \"appointmentId\": \"{{appointmentId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
                 "auth": {
                   "type": "bearer",
                   "bearer": [
@@ -1500,15 +704,6 @@
                       "type": "string"
                     }
                   ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"diagnostic\": \"AA00\",\n  \"comments\": \"Prueba negativa de CIE-10\",\n  \"suggestedNext\": \"{{futureSuggestedNext}}\",\n  \"patientId\": \"{{patientId}}\",\n  \"doctorId\": \"{{doctorId}}\",\n  \"appointmentId\": \"{{appointmentId}}\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
                 }
               },
               "response": [],
@@ -1518,14 +713,67 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"CIE-10 invalido rechazado\", () => pm.response.to.have.status(400));"
+                      "pm.test('status 400', () => pm.response.to.have.status(400));"
                     ]
                   }
                 }
               ]
             },
             {
-              "name": "Ver expediente de paciente asignado",
+              "name": "05 Crear consulta valida de mi cita",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/consultations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "consultations"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"diagnostic\": \"A00.0\",\n  \"comments\": \"Consulta valida creada por doctor asignado\",\n  \"suggestedNext\": \"{{futureSuggestedNext}}\",\n  \"patientId\": \"{{patientId}}\",\n  \"doctorId\": \"{{doctorId}}\",\n  \"appointmentId\": \"{{appointmentId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{doctorToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('consultationId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "06 Ver expediente de paciente asignado permitido",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1558,7 +806,155 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"doctor ve expediente asignado\", () => pm.response.to.have.status(200));"
+                      "pm.test('status 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "07 Listar medicamentos y guardar medicationId",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/inventory/medications",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "inventory",
+                    "medications"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{doctorToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const medication = pm.response.json()[0];",
+                      "pm.expect(medication, 'medicamento disponible').to.exist;",
+                      "pm.collectionVariables.set('medicationId', medication.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "08 Crear receta de mi consulta",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/prescriptions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "prescriptions"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"consultationId\": \"{{consultationId}}\",\n  \"notes\": \"Receta creada desde flujo doctor\",\n  \"items\": [\n    {\n      \"medicationId\": \"{{medicationId}}\",\n      \"quantity\": 1,\n      \"dosage\": \"500mg\",\n      \"frequency\": \"Cada 8 horas\",\n      \"durationDays\": 3,\n      \"instructions\": \"Tomar despues de comida\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{doctorToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('prescriptionId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "09 Crear usuario prohibido para doctor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/users/doctors",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "doctors"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Doctor Prohibido\",\n  \"email\": \"{{uniqueDoctorEmail}}\",\n  \"password\": \"Doctor123*\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{doctorToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 403', () => pm.response.to.have.status(403));"
                     ]
                   }
                 }
@@ -1567,10 +963,11 @@
           ]
         },
         {
-          "name": "Recepcion",
+          "name": "03 Recepcion - agenda y facturacion sin expediente",
+          "description": "Autentica recepcion, gestiona paciente/cita/factura y valida bloqueo de expediente clinico y recetas.",
           "item": [
             {
-              "name": "Login recepcion",
+              "name": "01 Login recepcion",
               "request": {
                 "method": "POST",
                 "header": [
@@ -1589,9 +986,6 @@
                     "login"
                   ]
                 },
-                "auth": {
-                  "type": "noauth"
-                },
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"email\": \"{{receptionistEmail}}\",\n  \"password\": \"{{receptionistPassword}}\"\n}",
@@ -1600,6 +994,9 @@
                       "language": "json"
                     }
                   }
+                },
+                "auth": {
+                  "type": "noauth"
                 }
               },
               "response": [],
@@ -1609,16 +1006,15 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"login correcto\", () => pm.response.to.have.status(201));",
-                      "pm.collectionVariables.set('receptionistToken', pm.response.json().accessToken);",
-                      "if ('receptionistToken' === 'adminToken') { pm.collectionVariables.set('token', pm.response.json().accessToken); }"
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('receptionistToken', pm.response.json().accessToken);"
                     ]
                   }
                 }
               ]
             },
             {
-              "name": "Crear paciente",
+              "name": "02 Crear paciente desde recepcion",
               "request": {
                 "method": "POST",
                 "header": [
@@ -1636,6 +1032,15 @@
                     "patients"
                   ]
                 },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Paciente Flujo Recepcion\",\n  \"birthDate\": \"1992-04-15\",\n  \"email\": \"{{uniqueReceptionPatientEmail}}\",\n  \"phone\": \"+503 7000-2222\",\n  \"address\": \"Santa Tecla\",\n  \"chronicDiseases\": \"Ninguna\",\n  \"allergies\": \"Ninguna\",\n  \"bloodType\": \"A+\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
                 "auth": {
                   "type": "bearer",
                   "bearer": [
@@ -1645,15 +1050,6 @@
                       "type": "string"
                     }
                   ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"fullName\": \"Paciente Flujo Recepcion\",\n  \"birthDate\": \"1992-04-15\",\n  \"email\": \"{{uniquePatientEmail}}\",\n  \"phone\": \"+503 7000-1111\",\n  \"address\": \"San Salvador\",\n  \"chronicDiseases\": \"Ninguna\",\n  \"allergies\": \"Ninguna\",\n  \"bloodType\": \"O+\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
                 }
               },
               "response": [],
@@ -1663,15 +1059,68 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"paciente creado\", () => pm.response.to.have.status(201));",
-                      "pm.collectionVariables.set(\"patientId\", pm.response.json().id);"
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('receptionistPatientId', pm.response.json().id);"
                     ]
                   }
                 }
               ]
             },
             {
-              "name": "Listar agenda",
+              "name": "03 Crear cita desde recepcion",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/appointments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "appointments"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"description\": \"Cita creada por recepcion\",\n  \"scheduledAt\": \"{{futureAppointmentAt2}}\",\n  \"durationMinutes\": 30,\n  \"doctorId\": \"{{doctorId}}\",\n  \"patientId\": \"{{receptionistPatientId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{receptionistToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('receptionistAppointmentId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "04 Ver agenda permitido",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1702,14 +1151,67 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"agenda visible\", () => pm.response.to.have.status(200));"
+                      "pm.test('status 200', () => pm.response.to.have.status(200));"
                     ]
                   }
                 }
               ]
             },
             {
-              "name": "Expediente clinico prohibido",
+              "name": "05 Crear factura de consulta existente",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/Billing",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "Billing"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"consultationId\": \"{{consultationId}}\",\n  \"amount\": 75,\n  \"paymentType\": \"CASH\",\n  \"notes\": \"Factura desde flujo recepcion\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{receptionistToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('billingId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "06 Expediente clinico prohibido para recepcion",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1742,7 +1244,45 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"recepcion no ve expediente\", () => pm.response.to.have.status(403));"
+                      "pm.test('status 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "07 Recetas prohibidas para recepcion",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/prescriptions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "prescriptions"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{receptionistToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 403', () => pm.response.to.have.status(403));"
                     ]
                   }
                 }
@@ -1751,10 +1291,11 @@
           ]
         },
         {
-          "name": "Enfermeria",
+          "name": "04 Enfermeria - citas e inventario sin datos clinicos",
+          "description": "Autentica enfermeria, usa citas/inventario y valida que pacientes, recetas y expediente queden bloqueados.",
           "item": [
             {
-              "name": "Login enfermeria",
+              "name": "01 Login enfermeria",
               "request": {
                 "method": "POST",
                 "header": [
@@ -1773,9 +1314,6 @@
                     "login"
                   ]
                 },
-                "auth": {
-                  "type": "noauth"
-                },
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"email\": \"{{nurseEmail}}\",\n  \"password\": \"{{nursePassword}}\"\n}",
@@ -1784,6 +1322,9 @@
                       "language": "json"
                     }
                   }
+                },
+                "auth": {
+                  "type": "noauth"
                 }
               },
               "response": [],
@@ -1793,16 +1334,15 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"login correcto\", () => pm.response.to.have.status(201));",
-                      "pm.collectionVariables.set('nurseToken', pm.response.json().accessToken);",
-                      "if ('nurseToken' === 'adminToken') { pm.collectionVariables.set('token', pm.response.json().accessToken); }"
+                      "pm.test('status 201', () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('nurseToken', pm.response.json().accessToken);"
                     ]
                   }
                 }
               ]
             },
             {
-              "name": "Listar citas",
+              "name": "02 Ver citas permitido",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1833,14 +1373,14 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"citas visibles\", () => pm.response.to.have.status(200));"
+                      "pm.test('status 200', () => pm.response.to.have.status(200));"
                     ]
                   }
                 }
               ]
             },
             {
-              "name": "Listar medicamentos y guardar medicationId",
+              "name": "03 Listar medicamentos permitido",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1872,16 +1412,17 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"inventario visible\", () => pm.response.to.have.status(200));",
-                      "const meds = pm.response.json();",
-                      "if (meds[0]) pm.collectionVariables.set(\"medicationId\", meds[0].id);"
+                      "pm.test('status 200', () => pm.response.to.have.status(200));",
+                      "const medication = pm.response.json()[0];",
+                      "pm.expect(medication, 'medicamento disponible').to.exist;",
+                      "pm.collectionVariables.set('medicationId', medication.id);"
                     ]
                   }
                 }
               ]
             },
             {
-              "name": "Registrar movimiento de inventario",
+              "name": "04 Registrar movimiento de inventario permitido",
               "request": {
                 "method": "POST",
                 "header": [
@@ -1900,6 +1441,15 @@
                     "movements"
                   ]
                 },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"medicationId\": \"{{medicationId}}\",\n  \"type\": \"IN\",\n  \"quantity\": 1,\n  \"reason\": \"Ajuste de prueba desde flujo enfermeria\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
                 "auth": {
                   "type": "bearer",
                   "bearer": [
@@ -1909,15 +1459,6 @@
                       "type": "string"
                     }
                   ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"medicationId\": \"{{medicationId}}\",\n  \"type\": \"IN\",\n  \"quantity\": 1,\n  \"reason\": \"Ajuste de prueba desde flujo enfermeria\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
                 }
               },
               "response": [],
@@ -1927,14 +1468,52 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"movimiento registrado\", () => pm.response.to.have.status(201));"
+                      "pm.test('status 201', () => pm.response.to.have.status(201));"
                     ]
                   }
                 }
               ]
             },
             {
-              "name": "Recetas clinicas prohibidas",
+              "name": "05 Pacientes prohibidos para enfermeria",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/patients",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "patients"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{nurseToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "06 Recetas prohibidas para enfermeria",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1965,11 +1544,1018 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"enfermeria no ve recetas\", () => pm.response.to.have.status(403));"
+                      "pm.test('status 403', () => pm.response.to.have.status(403));"
                     ]
                   }
                 }
               ]
+            },
+            {
+              "name": "07 Expediente clinico prohibido para enfermeria",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/patients/{{patientId}}/clinical-record",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "patients",
+                    "{{patientId}}",
+                    "clinical-record"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{nurseToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "90 Referencia tecnica por modulos",
+      "description": "Requests CRUD organizados por modulo para pruebas puntuales. El flujo recomendado para la rubrica esta en 00 Flujos completos por rol.",
+      "item": [
+        {
+          "name": "00 Setup",
+          "item": [
+            {
+              "name": "Seed inicial",
+              "auth": {
+                "type": "noauth"
+              },
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-seed-secret",
+                    "value": "{{seedSecret}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/seed",
+                "description": "Crea usuarios base, pacientes, citas, consultas, inventario y recetas. En desarrollo usa dev-seed-secret si SEED_SECRET no esta configurado."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Seed ejecutado', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "01 Auth",
+          "item": [
+            {
+              "name": "Login admin",
+              "auth": {
+                "type": "noauth"
+              },
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Login correcto', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                      "const body = pm.response.json();",
+                      "pm.expect(body.accessToken).to.be.a('string');",
+                      "pm.collectionVariables.set('token', body.accessToken);"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "02 Users",
+          "item": [
+            {
+              "name": "Listar usuarios recopilatorio",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/users"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Usuarios listados', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Crear administrador QA",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/users/admins",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Administrador QA\",\n  \"email\": \"{{uniqueAdminEmail}}\",\n  \"password\": \"QaAdmin123*\",\n  \"isActive\": true\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('administrador creado', () => pm.expect(pm.response.code).to.eql(201));",
+                      "pm.collectionVariables.set('createdAdminId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Listar administradors",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/users/admins"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('administradors listados', () => pm.response.to.have.status(200));",
+                      "const admins = pm.response.json();",
+                      "const seedAdmin = admins.find(u => u.email === 'admin@clinica.com') || admins[0];",
+                      "if (seedAdmin) pm.collectionVariables.set('adminId', seedAdmin.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Obtener administrador QA",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/users/admins/{{createdAdminId}}"
+              }
+            },
+            {
+              "name": "Actualizar administrador QA",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/users/admins/{{createdAdminId}}",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Administrador QA Actualizado\",\n  \"isActive\": true\n}"
+                }
+              }
+            },
+            {
+              "name": "Eliminar administrador QA",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/users/admins/{{createdAdminId}}"
+              }
+            },
+            {
+              "name": "Crear doctor QA",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/users/doctors",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Doctor QA\",\n  \"email\": \"{{uniqueDoctorEmail}}\",\n  \"password\": \"QaDoctor123*\",\n  \"isActive\": true\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('doctor creado', () => pm.expect(pm.response.code).to.eql(201));",
+                      "pm.collectionVariables.set('createdDoctorId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Listar doctors",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/users/doctors"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('doctors listados', () => pm.response.to.have.status(200));",
+                      "const doctors = pm.response.json();",
+                      "const seedDoctor = doctors.find(u => u.email === 'doctor@clinica.com') || doctors[0];",
+                      "if (seedDoctor) pm.collectionVariables.set('doctorId', seedDoctor.id);",
+                      "pm.expect(pm.collectionVariables.get('doctorId')).to.not.be.empty;"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Obtener doctor QA",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/users/doctors/{{createdDoctorId}}"
+              }
+            },
+            {
+              "name": "Actualizar doctor QA",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/users/doctors/{{createdDoctorId}}",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Doctor QA Actualizado\",\n  \"isActive\": true\n}"
+                }
+              }
+            },
+            {
+              "name": "Eliminar doctor QA",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/users/doctors/{{createdDoctorId}}"
+              }
+            },
+            {
+              "name": "Crear enfermero QA",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/users/nurses",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Enfermero QA\",\n  \"email\": \"{{uniqueNurseEmail}}\",\n  \"password\": \"QaNurse123*\",\n  \"isActive\": true\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('enfermero creado', () => pm.expect(pm.response.code).to.eql(201));",
+                      "pm.collectionVariables.set('createdNurseId', pm.response.json().id);",
+                      "pm.collectionVariables.set('createdUserId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Listar enfermeros",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/users/nurses"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('enfermeros listados', () => pm.response.to.have.status(200));",
+                      "const nurses = pm.response.json();",
+                      "const seedNurse = nurses.find(u => u.email === 'enfermeria@clinica.com') || nurses[0];",
+                      "if (seedNurse) pm.collectionVariables.set('nurseId', seedNurse.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Obtener enfermero QA",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/users/nurses/{{createdNurseId}}"
+              }
+            },
+            {
+              "name": "Actualizar enfermero QA",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/users/nurses/{{createdNurseId}}",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Enfermero QA Actualizado\",\n  \"isActive\": true\n}"
+                }
+              }
+            },
+            {
+              "name": "Eliminar enfermero QA",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/users/nurses/{{createdNurseId}}"
+              }
+            },
+            {
+              "name": "Crear recepcionista QA",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/users/receptionists",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Recepcionista QA\",\n  \"email\": \"{{uniqueReceptionistEmail}}\",\n  \"password\": \"QaReception123*\",\n  \"isActive\": true\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('recepcionista creado', () => pm.expect(pm.response.code).to.eql(201));",
+                      "pm.collectionVariables.set('createdReceptionistId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Listar recepcionistas",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/users/receptionists"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('recepcionistas listados', () => pm.response.to.have.status(200));",
+                      "const receptionists = pm.response.json();",
+                      "const seedReceptionist = receptionists.find(u => u.email === 'recepcion@clinica.com') || receptionists[0];",
+                      "if (seedReceptionist) pm.collectionVariables.set('receptionistId', seedReceptionist.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Obtener recepcionista QA",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/users/receptionists/{{createdReceptionistId}}"
+              }
+            },
+            {
+              "name": "Actualizar recepcionista QA",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/users/receptionists/{{createdReceptionistId}}",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Recepcionista QA Actualizado\",\n  \"isActive\": true\n}"
+                }
+              }
+            },
+            {
+              "name": "Eliminar recepcionista QA",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/users/receptionists/{{createdReceptionistId}}"
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 Patients",
+          "item": [
+            {
+              "name": "Crear paciente QA",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Paciente QA\",\n  \"birthDate\": \"1992-05-10\",\n  \"email\": \"{{uniquePatientEmail}}\",\n  \"phone\": \"+503 7000-1234\",\n  \"address\": \"San Salvador\",\n  \"chronicDiseases\": \"Ninguna\",\n  \"allergies\": \"Ninguna\",\n  \"bloodType\": \"O+\"\n}"
+                },
+                "url": "{{baseUrl}}/patients"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Paciente creado', () => pm.expect(pm.response.code).to.eql(201));",
+                      "pm.collectionVariables.set('patientId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Listar pacientes",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/patients"
+              }
+            },
+            {
+              "name": "Obtener paciente",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/patients/{{patientId}}"
+              }
+            },
+            {
+              "name": "Actualizar paciente",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phone\": \"+503 7000-9999\",\n  \"address\": \"San Salvador, actualizado\"\n}"
+                },
+                "url": "{{baseUrl}}/patients/{{patientId}}"
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 Appointments",
+          "item": [
+            {
+              "name": "Crear cita QA",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"description\": \"Consulta QA\",\n  \"scheduledAt\": \"{{futureAppointmentAt}}\",\n  \"doctorId\": \"{{doctorId}}\",\n  \"patientId\": \"{{patientId}}\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Cita creada', () => pm.expect(pm.response.code).to.eql(201));",
+                      "pm.collectionVariables.set('appointmentId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Listar citas",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/appointments"
+              }
+            },
+            {
+              "name": "Obtener cita",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/appointments/{{appointmentId}}"
+              }
+            },
+            {
+              "name": "Actualizar cita",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"description\": \"Consulta QA actualizada\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments/{{appointmentId}}"
+              }
+            },
+            {
+              "name": "Confirmar cita",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/appointments/{{appointmentId}}/confirm"
+              }
+            },
+            {
+              "name": "Crear cita para cancelar",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"description\": \"Cita QA para cancelar\",\n  \"scheduledAt\": \"{{futureAppointmentAt2}}\",\n  \"doctorId\": \"{{doctorId}}\",\n  \"patientId\": \"{{patientId}}\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Cita para cancelar creada', () => pm.expect(pm.response.code).to.eql(201));",
+                      "pm.collectionVariables.set('appointmentToCancelId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Cancelar cita",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/appointments/{{appointmentToCancelId}}/cancel"
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 Consultations",
+          "item": [
+            {
+              "name": "Crear consulta QA",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"diagnostic\": \"A00.0\",\n  \"comments\": \"Consulta generada desde Postman\",\n  \"suggestedNext\": \"{{futureSuggestedNext}}\",\n  \"patientId\": \"{{patientId}}\",\n  \"doctorId\": \"{{doctorId}}\",\n  \"appointmentId\": \"{{appointmentId}}\"\n}"
+                },
+                "url": "{{baseUrl}}/consultations"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Consulta creada', () => pm.expect(pm.response.code).to.eql(201));",
+                      "pm.collectionVariables.set('consultationId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Listar consultas",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/consultations"
+              }
+            },
+            {
+              "name": "Obtener consulta",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/consultations/{{consultationId}}"
+              }
+            },
+            {
+              "name": "Historial por paciente",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/consultations/patient/{{patientId}}"
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 Inventory",
+          "item": [
+            {
+              "name": "Crear medicamento QA",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Medicamento QA\",\n  \"activeIngredient\": \"Ingrediente QA\",\n  \"description\": \"Creado desde Postman\",\n  \"unit\": \"tabletas\",\n  \"currentStock\": 100,\n  \"minStock\": 10,\n  \"isActive\": true\n}"
+                },
+                "url": "{{baseUrl}}/inventory/medications"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Medicamento creado', () => pm.expect(pm.response.code).to.eql(201));",
+                      "pm.collectionVariables.set('medicationId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Listar medicamentos",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/inventory/medications"
+              }
+            },
+            {
+              "name": "Medicamentos bajo stock",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/inventory/medications/low-stock"
+              }
+            },
+            {
+              "name": "Obtener medicamento",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/inventory/medications/{{medicationId}}"
+              }
+            },
+            {
+              "name": "Actualizar medicamento",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"description\": \"Actualizado desde Postman\",\n  \"minStock\": 15\n}"
+                },
+                "url": "{{baseUrl}}/inventory/medications/{{medicationId}}"
+              }
+            },
+            {
+              "name": "Ajustar stock",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"newStock\": 120,\n  \"reason\": \"Ajuste QA\"\n}"
+                },
+                "url": "{{baseUrl}}/inventory/medications/{{medicationId}}/adjust-stock"
+              }
+            },
+            {
+              "name": "Registrar movimiento IN",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"medicationId\": \"{{medicationId}}\",\n  \"type\": \"IN\",\n  \"quantity\": 5,\n  \"reason\": \"Entrada QA\"\n}"
+                },
+                "url": "{{baseUrl}}/inventory/movements"
+              }
+            },
+            {
+              "name": "Listar movimientos",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/inventory/movements"
+              }
+            },
+            {
+              "name": "Movimientos por medicamento",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/inventory/movements/medication/{{medicationId}}"
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 Prescriptions",
+          "item": [
+            {
+              "name": "Crear receta QA",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"consultationId\": \"{{consultationId}}\",\n  \"notes\": \"Receta desde Postman\",\n  \"items\": [\n    {\n      \"medicationId\": \"{{medicationId}}\",\n      \"quantity\": 2,\n      \"dosage\": \"500mg\",\n      \"frequency\": \"Cada 8 horas\",\n      \"durationDays\": 3,\n      \"instructions\": \"Tomar despues de comer\"\n    }\n  ]\n}"
+                },
+                "url": "{{baseUrl}}/prescriptions"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Receta creada', () => pm.expect(pm.response.code).to.eql(201));",
+                      "pm.collectionVariables.set('prescriptionId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Listar recetas",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/prescriptions"
+              }
+            },
+            {
+              "name": "Obtener receta",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/prescriptions/{{prescriptionId}}"
+              }
+            },
+            {
+              "name": "Recetas por paciente",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/prescriptions/patient/{{patientId}}"
+              }
+            },
+            {
+              "name": "Recetas por consulta",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/prescriptions/consultation/{{consultationId}}"
+              }
+            },
+            {
+              "name": "Actualizar receta",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"notes\": \"Notas de receta actualizadas desde Postman\"\n}"
+                },
+                "url": "{{baseUrl}}/prescriptions/{{prescriptionId}}"
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 Billing",
+          "item": [
+            {
+              "name": "Crear factura QA",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"consultationId\": \"{{consultationId}}\",\n  \"amount\": 150,\n  \"paymentType\": \"CASH\",\n  \"notes\": \"Factura desde Postman\"\n}"
+                },
+                "url": "{{baseUrl}}/Billing"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Factura creada', () => pm.expect(pm.response.code).to.eql(201));",
+                      "pm.collectionVariables.set('billingId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Listar facturas",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/Billing"
+              }
+            },
+            {
+              "name": "Obtener factura",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/Billing/{{billingId}}"
+              }
+            },
+            {
+              "name": "Factura por consulta",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/Billing/consultation/{{consultationId}}"
+              }
+            },
+            {
+              "name": "Actualizar factura",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"paymentType\": \"CARD\"\n}"
+                },
+                "url": "{{baseUrl}}/Billing/{{billingId}}"
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 Cleanup y estados finales",
+          "description": "Ejecuta estas solicitudes al final del flujo. Algunas cambian estados o desactivan registros.",
+          "item": [
+            {
+              "name": "Completar cita principal",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/appointments/{{appointmentId}}/complete"
+              }
+            },
+            {
+              "name": "Cancelar factura",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/Billing/{{billingId}}"
+              }
+            },
+            {
+              "name": "Eliminar receta",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/prescriptions/{{prescriptionId}}"
+              }
+            },
+            {
+              "name": "Desactivar medicamento",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/inventory/medications/{{medicationId}}"
+              }
+            },
+            {
+              "name": "Desactivar paciente",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/patients/{{patientId}}"
+              }
             }
           ]
         }
