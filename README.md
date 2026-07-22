@@ -25,6 +25,8 @@
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
 
+Indicaciones de como utilizar en carpeta Postman y archivo Readme
+
 ## Documentacion del proyecto
 
 - Matriz formal de permisos: [docs/permissions-matrix.md](docs/permissions-matrix.md)
